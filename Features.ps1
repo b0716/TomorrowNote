@@ -341,7 +341,7 @@ function Render-FilterBar($bar, [string]$scope) {
     $bar.Children.Add($mgrBtn) | Out-Null
 }
 function Draw-Tasks($panel, [string]$key) {
-    $statusLabel = $script:status; $expanded = $script:expandedTaskIds
+    $statusLabel = $script:status; $expanded = $script:expandedTaskIds; $subComposers = $script:subtaskComposerIds; $notesComposers = $script:notesComposerIds
     $scope = if ($panel -eq $script:TomorrowList) { 'Tomorrow' } else { 'Today' }
     $filterBar = if ($scope -eq 'Tomorrow') { $script:TomorrowFilterBar } else { $script:TodayFilterBar }
     Render-FilterBar $filterBar $scope
@@ -451,8 +451,14 @@ function Draw-Tasks($panel, [string]$key) {
         $detailBtn.Add_Click({
             Flush-PendingSave
             $tid = [string]$task.id
-            if ($expanded.Contains($tid)) { [void]$expanded.Remove($tid) }
-            else { [void]$expanded.Add($tid) }
+            if ($expanded.Contains($tid)) {
+                [void]$expanded.Remove($tid)
+                [void]$subComposers.Remove($tid)
+                [void]$notesComposers.Remove($tid)
+            } else {
+                [void]$expanded.Add($tid)
+                if ($subCount -eq 0 -and -not $hasNotes) { [void]$subComposers.Add($tid) }
+            }
             Refresh-TaskLists
         }.GetNewClosure())
         $meta.Children.Add($detailBtn) | Out-Null
@@ -460,6 +466,9 @@ function Draw-Tasks($panel, [string]$key) {
         $body = New-Object Windows.Controls.StackPanel; $body.Children.Add($row) | Out-Null; $body.Children.Add($meta) | Out-Null
 
         if ($isExpanded) {
+            $tidCur = [string]$task.id
+            $showSubComposer = $subComposers.Contains($tidCur)
+            $showNotesBox = $hasNotes -or $notesComposers.Contains($tidCur)
             $detailsBorder = New-Object Windows.Controls.Border
             $detailsBorder.BorderBrush = $brushConv.ConvertFromString($(if ($task.priority -eq '高') { '#F0D5C8' } else { '#EAEFED' }))
             $detailsBorder.BorderThickness = '0,1,0,0'; $detailsBorder.Margin = '12,0,12,10'; $detailsBorder.Padding = '31,8,0,0'
@@ -488,38 +497,95 @@ function Draw-Tasks($panel, [string]$key) {
                 $detailsStack.Children.Add($sRow) | Out-Null
             }
 
-            $addSubRow = New-Object Windows.Controls.DockPanel; $addSubRow.Margin = '0,2,0,8'
-            $addSubBtn = New-Object Windows.Controls.Button
-            $addSubBtn.Content = '＋ 步骤'; $addSubBtn.FontSize = 10; $addSubBtn.Padding = '8,4'; $addSubBtn.Margin = '6,0,0,0'
-            $addSubBtn.Background = $brushConv.ConvertFromString('#E4EFE7'); $addSubBtn.Foreground = $brushConv.ConvertFromString('#2F5B43')
-            [Windows.Controls.DockPanel]::SetDock($addSubBtn, 'Right'); $addSubRow.Children.Add($addSubBtn) | Out-Null
-            $subInputGrid = New-Object Windows.Controls.Grid
-            $addSubBox = New-Object Windows.Controls.TextBox
-            $addSubBox.Height = 30; $addSubBox.FontSize = 12; $addSubBox.Padding = '8,4'; $addSubBox.ToolTip = '输入子步骤，回车添加'
-            $subHint = New-Object Windows.Controls.TextBlock
-            $subHint.Text = '添加子步骤，回车确认…'; $subHint.FontSize = 11; $subHint.Foreground = $brushConv.ConvertFromString('#9AA69E'); $subHint.VerticalAlignment = 'Center'; $subHint.Margin = '10,0,0,0'; $subHint.IsHitTestVisible = $false
-            $addSubBox.Add_TextChanged({ $subHint.Visibility = if ($addSubBox.Text) { 'Collapsed' } else { 'Visible' } }.GetNewClosure())
-            $subInputGrid.Children.Add($addSubBox) | Out-Null; $subInputGrid.Children.Add($subHint) | Out-Null
-            $addSubRow.Children.Add($subInputGrid) | Out-Null
-            $commitSub = {
-                $val = $addSubBox.Text.Trim()
-                if (-not $val) { return }
-                $task.subtasks = @($task.subtasks) + @{ id = [guid]::NewGuid().ToString(); text = $val; done = $false }
-                Save-Data; Refresh-TaskLists
-            }.GetNewClosure()
-            $addSubBtn.Add_Click($commitSub)
-            $addSubBox.Add_KeyDown({ if ($_.Key -eq 'Return') { & $commitSub; $_.Handled = $true } }.GetNewClosure())
-            $detailsStack.Children.Add($addSubRow) | Out-Null
+            if ($showSubComposer) {
+                $addSubRow = New-Object Windows.Controls.DockPanel; $addSubRow.Margin = '0,3,0,6'
+                $subBtns = New-Object Windows.Controls.StackPanel; $subBtns.Orientation = 'Horizontal'
+                [Windows.Controls.DockPanel]::SetDock($subBtns, 'Right')
+                $addSubBtn = New-Object Windows.Controls.Button
+                $addSubBtn.Content = '添加'; $addSubBtn.FontSize = 10; $addSubBtn.Padding = '9,4'; $addSubBtn.Margin = '6,0,0,0'
+                $addSubBtn.Background = $brushConv.ConvertFromString('#4E8B6C'); $addSubBtn.Foreground = [Windows.Media.Brushes]::White
+                $closeSubBtn = New-Object Windows.Controls.Button
+                $closeSubBtn.Content = '收起'; $closeSubBtn.FontSize = 10; $closeSubBtn.Padding = '7,4'; $closeSubBtn.Margin = '4,0,0,0'
+                $closeSubBtn.Background = [Windows.Media.Brushes]::Transparent; $closeSubBtn.Foreground = $brushConv.ConvertFromString('#7E8C83'); $closeSubBtn.ToolTip = '关闭子步骤输入框（Esc）'
+                $subBtns.Children.Add($addSubBtn) | Out-Null; $subBtns.Children.Add($closeSubBtn) | Out-Null
+                $addSubRow.Children.Add($subBtns) | Out-Null
+                $subInputGrid = New-Object Windows.Controls.Grid
+                $addSubBox = New-Object Windows.Controls.TextBox
+                $addSubBox.Height = 30; $addSubBox.FontSize = 12; $addSubBox.Padding = '8,4'; $addSubBox.ToolTip = '输入子步骤，回车添加，按 Esc 收起'
+                $subHint = New-Object Windows.Controls.TextBlock
+                $subHint.Text = '添加子步骤，回车确认…'; $subHint.FontSize = 11; $subHint.Foreground = $brushConv.ConvertFromString('#9AA69E'); $subHint.VerticalAlignment = 'Center'; $subHint.Margin = '10,0,0,0'; $subHint.IsHitTestVisible = $false
+                $addSubBox.Add_TextChanged({ $subHint.Visibility = if ($addSubBox.Text) { 'Collapsed' } else { 'Visible' } }.GetNewClosure())
+                $subInputGrid.Children.Add($addSubBox) | Out-Null; $subInputGrid.Children.Add($subHint) | Out-Null
+                $addSubRow.Children.Add($subInputGrid) | Out-Null
+                $commitSub = {
+                    $val = $addSubBox.Text.Trim()
+                    if (-not $val) { return }
+                    $task.subtasks = @($task.subtasks) + @{ id = [guid]::NewGuid().ToString(); text = $val; done = $false }
+                    Save-Data; Refresh-TaskLists
+                }.GetNewClosure()
+                $closeSub = {
+                    [void]$subComposers.Remove($tidCur)
+                    if (@($task.subtasks).Count -eq 0 -and -not ($task.notes -and ([string]$task.notes).Trim()) -and -not $notesComposers.Contains($tidCur)) {
+                        [void]$expanded.Remove($tidCur)
+                    }
+                    Refresh-TaskLists
+                }.GetNewClosure()
+                $addSubBtn.Add_Click($commitSub)
+                $closeSubBtn.Add_Click($closeSub)
+                $addSubBox.Add_KeyDown({
+                    if ($_.Key -eq 'Return') { & $commitSub; $_.Handled = $true }
+                    elseif ($_.Key -eq 'Escape') { & $closeSub; $_.Handled = $true }
+                }.GetNewClosure())
+                $detailsStack.Children.Add($addSubRow) | Out-Null
+            }
 
-            $notesLabel = New-Object Windows.Controls.TextBlock
-            $notesLabel.Text = '备注'; $notesLabel.FontSize = 10; $notesLabel.Foreground = $brushConv.ConvertFromString('#7E8C83'); $notesLabel.Margin = '0,0,0,4'
-            $notesBox = New-Object Windows.Controls.TextBox
-            $notesBox.Text = [string]$task.notes; $notesBox.AcceptsReturn = $true; $notesBox.TextWrapping = 'Wrap'
-            $notesBox.MinHeight = 46; $notesBox.MaxHeight = 140; $notesBox.VerticalScrollBarVisibility = 'Auto'; $notesBox.VerticalContentAlignment = 'Top'
-            $notesBox.FontSize = 12; $notesBox.Padding = '8,6'; $notesBox.ToolTip = '补充进展说明、参考链接或细节，自动保存'
-            $notesBox.Add_TextChanged({ $task.notes = $notesBox.Text; Request-DebouncedSave }.GetNewClosure())
-            $notesBox.Add_LostKeyboardFocus({ Flush-PendingSave })
-            $detailsStack.Children.Add($notesLabel) | Out-Null; $detailsStack.Children.Add($notesBox) | Out-Null
+            if ($showNotesBox) {
+                $notesHdr = New-Object Windows.Controls.DockPanel; $notesHdr.Margin = '0,4,0,4'
+                if (-not $hasNotes) {
+                    $closeNotesBtn = New-Object Windows.Controls.Button
+                    $closeNotesBtn.Content = '收起'; $closeNotesBtn.FontSize = 10; $closeNotesBtn.Padding = '6,1'
+                    $closeNotesBtn.Background = [Windows.Media.Brushes]::Transparent; $closeNotesBtn.Foreground = $brushConv.ConvertFromString('#8A988E')
+                    [Windows.Controls.DockPanel]::SetDock($closeNotesBtn, 'Right')
+                    $closeNotesBtn.Add_Click({
+                        Flush-PendingSave
+                        [void]$notesComposers.Remove($tidCur)
+                        if (@($task.subtasks).Count -eq 0 -and -not $subComposers.Contains($tidCur) -and -not ($task.notes -and ([string]$task.notes).Trim())) {
+                            [void]$expanded.Remove($tidCur)
+                        }
+                        Refresh-TaskLists
+                    }.GetNewClosure())
+                    $notesHdr.Children.Add($closeNotesBtn) | Out-Null
+                }
+                $notesLabel = New-Object Windows.Controls.TextBlock
+                $notesLabel.Text = '备注'; $notesLabel.FontSize = 10; $notesLabel.Foreground = $brushConv.ConvertFromString('#7E8C83'); $notesLabel.VerticalAlignment = 'Center'
+                $notesHdr.Children.Add($notesLabel) | Out-Null
+                $notesBox = New-Object Windows.Controls.TextBox
+                $notesBox.Text = [string]$task.notes; $notesBox.AcceptsReturn = $true; $notesBox.TextWrapping = 'Wrap'
+                $notesBox.MinHeight = 46; $notesBox.MaxHeight = 140; $notesBox.VerticalScrollBarVisibility = 'Auto'; $notesBox.VerticalContentAlignment = 'Top'
+                $notesBox.FontSize = 12; $notesBox.Padding = '8,6'; $notesBox.ToolTip = '补充进展说明、参考链接或细节，自动保存'
+                $notesBox.Add_TextChanged({ $task.notes = $notesBox.Text; Request-DebouncedSave }.GetNewClosure())
+                $notesBox.Add_LostKeyboardFocus({ Flush-PendingSave })
+                $detailsStack.Children.Add($notesHdr) | Out-Null; $detailsStack.Children.Add($notesBox) | Out-Null
+            }
+
+            if (-not $showSubComposer -or -not $showNotesBox) {
+                $actionRow = New-Object Windows.Controls.StackPanel; $actionRow.Orientation = 'Horizontal'; $actionRow.Margin = '0,4,0,0'
+                if (-not $showSubComposer) {
+                    $openSubBtn = New-Object Windows.Controls.Button
+                    $openSubBtn.Content = '＋ 添加步骤'; $openSubBtn.FontSize = 10; $openSubBtn.Padding = '8,3'; $openSubBtn.Margin = '0,0,6,0'
+                    $openSubBtn.Background = $brushConv.ConvertFromString('#E4EFE7'); $openSubBtn.Foreground = $brushConv.ConvertFromString('#2F5B43')
+                    $openSubBtn.Add_Click({ [void]$subComposers.Add($tidCur); Refresh-TaskLists }.GetNewClosure())
+                    $actionRow.Children.Add($openSubBtn) | Out-Null
+                }
+                if (-not $showNotesBox) {
+                    $openNotesBtn = New-Object Windows.Controls.Button
+                    $openNotesBtn.Content = '＋ 备注'; $openNotesBtn.FontSize = 10; $openNotesBtn.Padding = '7,3'
+                    $openNotesBtn.Background = [Windows.Media.Brushes]::Transparent; $openNotesBtn.Foreground = $brushConv.ConvertFromString('#7E8C83')
+                    $openNotesBtn.Add_Click({ [void]$notesComposers.Add($tidCur); Refresh-TaskLists }.GetNewClosure())
+                    $actionRow.Children.Add($openNotesBtn) | Out-Null
+                }
+                $detailsStack.Children.Add($actionRow) | Out-Null
+            }
             $detailsBorder.Child = $detailsStack
             $body.Children.Add($detailsBorder) | Out-Null
         }
@@ -571,6 +637,8 @@ function Draw-Tasks($panel, [string]$key) {
             $task.deletedAt = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fffffff'; $d.deleted = @($d.deleted) + $task
             $d.tasks = @($d.tasks | Where-Object { $_.id -ne $task.id })
             [void]$expanded.Remove([string]$task.id)
+            [void]$subComposers.Remove([string]$task.id)
+            [void]$notesComposers.Remove([string]$task.id)
             Save-Data; Refresh-TaskLists; $statusLabel.Text = '已移入回收站，可在底部恢复。'
         }.GetNewClosure())
         $panel.Children.Add($card) | Out-Null

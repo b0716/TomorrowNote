@@ -6,6 +6,8 @@ $script:pendingSave = $false
 $script:pendingSummarySave = $false
 $script:saveTimer = $null
 $script:expandedTaskIds = New-Object 'Collections.Generic.HashSet[string]'
+$script:subtaskComposerIds = New-Object 'Collections.Generic.HashSet[string]'
+$script:notesComposerIds = New-Object 'Collections.Generic.HashSet[string]'
 $script:filterState = @{
     Today    = @{ label = ''; pendingOnly = $false }
     Tomorrow = @{ label = ''; pendingOnly = $false }

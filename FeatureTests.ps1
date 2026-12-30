@@ -143,6 +143,8 @@ if ($script:Date.SelectedDate -ne $beforeDay.AddDays(-1)) { throw 'PrevDay butto
 $script:NextDayBtn.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
 if ($script:Date.SelectedDate -ne $beforeDay) { throw 'NextDayBtn button failed' }
 $script:expandedTaskIds.Clear()
+$script:subtaskComposerIds.Clear()
+$script:notesComposerIds.Clear()
 $script:filterState.Today.label = ''; $script:filterState.Today.pendingOnly = $false
 $script:filterState.Tomorrow.label = ''; $script:filterState.Tomorrow.pendingOnly = $false
 $script:store = $savedStore; $script:day = $savedDay; Refresh-View

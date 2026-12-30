@@ -153,6 +153,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 
 
 ---
 
+## 致谢与社区
+
+- [Linux.Do](https://linux.do/) — 本项目非常认可 LinuxDo 社区！
+
+---
+
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源，欢迎 Star、使用与反馈建议！

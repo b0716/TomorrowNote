@@ -1,0 +1,23 @@
+# Personal runtime data & backups (NEVER commit)
+计划数据.json
+计划数据.json.bak
+计划数据.json.bak-*
+计划数据.json.tmp*
+设置.json
+设置.json.tmp*
+最近导入记录.txt
+记录归档/
+每周回顾/
+每日备份/
+总结图片/
+导入前备份/
+
+# Local build outputs & temporary files
+dist/
+*.zip
+*.tmp
+*预览.png
+.write-probe-*
+.DS_Store
+Thumbs.db
+desktop.ini

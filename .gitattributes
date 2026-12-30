@@ -1,0 +1,8 @@
+# Preserve exact bytes/encoding for PowerShell 5.1 UTF-8 BOM scripts and UTF-16 LE VBS launcher
+*.ps1 text eol=lf
+*.xaml text eol=lf
+*.bat text eol=crlf
+*.vbs binary
+*.md text eol=lf
+*.ico binary
+*.png binary

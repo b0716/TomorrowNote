@@ -124,6 +124,31 @@ if ($hits1.Count -lt 1 -or $hits2.Count -lt 1 -or $hits3.Count -lt 1) { throw 'G
 $script:filterState.Today.label = '重点项目'
 Draw-Tasks $script:TodayList '2026-09-07'
 if ($script:TodayList.Children.Count -ne 1) { throw 'Label filter failed' }
+# Subtask checkbox toggle & text edit must survive Refresh-TaskLists (Today + Tomorrow + Update-Progress)
+[void]$script:expandedTaskIds.Add('detail-1')
+Refresh-TaskLists
+function Find-VisualByTag($node, [string]$tag) {
+    if ($null -eq $node) { return $null }
+    if ($node -is [Windows.FrameworkElement] -and [string]$node.Tag -eq $tag) { return $node }
+    if ($node -is [Windows.Controls.Panel]) {
+        foreach ($ch in $node.Children) { $hit = Find-VisualByTag $ch $tag; if ($hit) { return $hit } }
+    } elseif ($node -is [Windows.Controls.Decorator]) {
+        return Find-VisualByTag $node.Child $tag
+    }
+    return $null
+}
+$subCb = Find-VisualByTag $script:TodayList 'SubtaskCheck:s2'
+if (-not $subCb) { throw 'Rendered subtask checkbox not found' }
+$subCb.IsChecked = $true
+$subCb.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+$s2After = @($detailTask.subtasks | Where-Object { $_.id -eq 's2' } | Select-Object -First 1)
+if (-not $s2After -or -not $s2After[0].done) { throw 'Subtask checkbox click did not persist done=true after Refresh-TaskLists' }
+$subCbReloaded = Find-VisualByTag $script:TodayList 'SubtaskCheck:s2'
+if (-not $subCbReloaded -or -not $subCbReloaded.IsChecked) { throw 'Subtask checkbox did not remain checked after UI refresh' }
+$subCbReloaded.IsChecked = $false
+$subCbReloaded.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+$s2Unchecked = @($detailTask.subtasks | Where-Object { $_.id -eq 's2' } | Select-Object -First 1)
+if ($s2Unchecked[0].done) { throw 'Subtask checkbox uncheck did not persist done=false' }
 $script:filterState.Today.label = ''
 Postpone-TaskToTomorrow $detailTask
 $expectedTomorrow = (Get-Date).Date.AddDays(1).ToString('yyyy-MM-dd')

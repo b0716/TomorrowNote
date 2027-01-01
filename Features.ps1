@@ -90,10 +90,20 @@ function Normalize-Task($task, [string]$owner) {
     if ($null -eq $task.notes) { $task.notes = '' } else { $task.notes = [string]$task.notes }
     if ($null -eq $task.subtasks) { $task.subtasks = @() }
     else {
-        $task.subtasks = @($task.subtasks | Where-Object { $null -ne $_ } | ForEach-Object {
-            $sid = if ($_.id) { [string]$_.id } else { [guid]::NewGuid().ToString() }
-            @{ id = $sid; text = [string]$_.text; done = [bool]$_.done }
-        })
+        $normalizedSubs = @()
+        foreach ($st in @($task.subtasks)) {
+            if ($null -eq $st) { continue }
+            if ($st -is [hashtable]) {
+                $st.id = if ($st.id) { [string]$st.id } else { [guid]::NewGuid().ToString() }
+                $st.text = [string]$st.text
+                $st.done = [bool]$st.done
+                $normalizedSubs += $st
+            } else {
+                $sid = if ($st.id) { [string]$st.id } else { [guid]::NewGuid().ToString() }
+                $normalizedSubs += @{ id = $sid; text = [string]$st.text; done = [bool]$st.done }
+            }
+        }
+        $task.subtasks = $normalizedSubs
     }
     if (-not $task.completedAt -and $task.done) { $task.completedAt = $owner; $task.completionEstimated = $true }
     return $task
@@ -476,9 +486,11 @@ function Draw-Tasks($panel, [string]$key) {
 
             foreach ($sub in $subList) {
                 $subItem = $sub
+                $subId = [string]$subItem.id
                 $sRow = New-Object Windows.Controls.DockPanel; $sRow.Margin = '0,0,0,4'
                 $sCheck = New-Object Windows.Controls.CheckBox
                 $sCheck.IsChecked = [bool]$subItem.done; $sCheck.VerticalAlignment = 'Center'; $sCheck.Margin = '0,0,4,0'
+                $sCheck.Tag = ('SubtaskCheck:' + $subId); $sCheck.ToolTip = '标记子步骤完成或未完成'
                 $sCheck.LayoutTransform = New-Object Windows.Media.ScaleTransform(0.82, 0.82)
                 [Windows.Controls.DockPanel]::SetDock($sCheck, 'Left'); $sRow.Children.Add($sCheck) | Out-Null
                 $sDel = New-Object Windows.Controls.Button
@@ -489,10 +501,16 @@ function Draw-Tasks($panel, [string]$key) {
                 $sEdit.Text = [string]$subItem.text; $sEdit.TextWrapping = 'Wrap'; $sEdit.FontSize = 12; $sEdit.Padding = '4,3'
                 if ($subItem.done) { $sEdit.Opacity = 0.5; $sEdit.TextDecorations = [Windows.TextDecorations]::Strikethrough }
                 $sEdit.Add_KeyDown({ if ($_.Key -eq 'Return' -or $_.Key -eq 'Escape') { Clear-TaskEditFocus; $_.Handled = $true } })
-                $sEdit.Add_TextChanged({ $subItem.text = $sEdit.Text; Request-DebouncedSave }.GetNewClosure())
+                $sEdit.Add_TextChanged({
+                    $targetSub = @($task.subtasks | Where-Object { [string]$_.id -eq $subId } | Select-Object -First 1)
+                    if ($targetSub) { $targetSub[0].text = $sEdit.Text; Request-DebouncedSave }
+                }.GetNewClosure())
                 $sEdit.Add_LostKeyboardFocus({ Flush-PendingSave })
-                $sCheck.Add_Click({ $subItem.done = [bool]$sCheck.IsChecked; Save-Data; Refresh-TaskLists }.GetNewClosure())
-                $sDel.Add_Click({ $task.subtasks = @($task.subtasks | Where-Object { $_.id -ne $subItem.id }); Save-Data; Refresh-TaskLists }.GetNewClosure())
+                $sCheck.Add_Click({
+                    $targetSub = @($task.subtasks | Where-Object { [string]$_.id -eq $subId } | Select-Object -First 1)
+                    if ($targetSub) { $targetSub[0].done = [bool]$sCheck.IsChecked; Save-Data; Refresh-TaskLists }
+                }.GetNewClosure())
+                $sDel.Add_Click({ $task.subtasks = @($task.subtasks | Where-Object { [string]$_.id -ne $subId }); Save-Data; Refresh-TaskLists }.GetNewClosure())
                 $sRow.Children.Add($sEdit) | Out-Null
                 $detailsStack.Children.Add($sRow) | Out-Null
             }

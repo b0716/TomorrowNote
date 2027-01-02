@@ -189,8 +189,11 @@ $exListTest = @((Get-DefaultDigestExcludeKeywords) -split '[,，]+')
 if (-not (Test-DigestItemExcluded '两年抱仨：OpenAI CEO 奥尔特曼与丈夫迎来第三个孩子，晒出一家五口合照' 'IT之家消息' $exListTest)) { throw 'Noise blacklist failed to block family gossip' }
 if (Test-DigestItemExcluded 'OpenAI 发布新一代开源推理模型，科研与编程评测大幅领先' '支持长上下文与工具调用' $exListTest) { throw 'Noise blacklist falsely blocked genuine AI news' }
 if (-not (Test-HasChinese '人工智能科研进展') -or (Test-HasChinese 'Scaling Multimodal Reasoning')) { throw 'Test-HasChinese failed' }
-$portablePrompt = Get-ExternalDigestPrompt 'D:\CustomPath\每日日报'
-if ($portablePrompt -notmatch 'D:\\CustomPath\\每日日报' -or $portablePrompt -match 'C:\\Users\\') { throw 'Portable external prompt failed' }
+$portablePrompt = Get-ExternalDigestPrompt 'D:\CustomPath\每日日报' '高校科研政策与AI工具'
+if ($portablePrompt -notmatch 'D:\\CustomPath\\每日日报' -or $portablePrompt -notmatch '高校科研政策与AI工具' -or $portablePrompt -match 'C:\\Users\\') { throw 'Portable external prompt failed' }
+$manyItems = @(1..14 | ForEach-Object { @{ title = "政策动态条目 $_"; summary = '测试上限裁剪'; url = "https://example.com/p/$_"; source = '测试源'; category = '政策动态' } })
+$capImp = Import-DigestFromText ((@{ items = $manyItems } | ConvertTo-Json -Depth 4)) '2026-09-08'
+if ((Load-DailyDigest '2026-09-08').items.Count -gt [int](Get-DigestSettings).maxItems -or (Load-DailyDigest '2026-09-08').items[0].category -ne '政策动态') { throw 'Digest maxItems cap or policy category failed' }
 $script:digestFilter = 'all'
 $script:expandedTaskIds.Clear()
 $script:subtaskComposerIds.Clear()

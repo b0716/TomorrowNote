@@ -107,10 +107,10 @@
   - 默认内置国内外权威科技与科研源（量子位、InfoQ 中文、极客公园、OpenAI、DeepMind、MIT Tech Review、TechCrunch AI、The Verge AI、HuggingFace、HF Daily Papers），支持 GZip 解压与科研论文配额保护。
   - 内置可编辑**屏蔽词黑名单**，自动剔除高管家庭八卦、促销优惠、营销软文等低价值噪音；默认开启 **「全部中文显示」**，英文条目自动翻译为中文（也可配置自己的 OpenAI 兼容 API 进行更深度的筛选与中文编译）。
 - **开放 JSON 协议 + 可移植外部 AI 定时投喂**：
-  - 支持任意外部 AI 助手或定时任务（如 Kettu / Claude / Codex / OpenClaw / Cron 脚本）将精选中文日报写入 `每日日报/YYYY-MM-DD.json`，明日便签**自动检测文件更新并热加载**，无需重启；也支持从剪贴板一键导入 JSON 或 Markdown 链接列表。
-  - 在 `日报 → ⚙` 点击 **「复制 AI 日报提示词」**，程序会自动填入当前电脑的日报路径并生成完整高标准提示词（详见 [外部 AI 日报提示词模板](docs/AI-DIGEST-PROMPT.md)），零硬编码、开箱即用。
+  - 支持任意外部 AI 助手或定时任务（如 Kettu / Claude / Codex / OpenClaw / Cron 脚本）将精选中文日报写入 `每日日报/YYYY-MM-DD.json`，明日便签**自动检测文件更新并热加载**，并严格按「每日精选上限（默认 10 条）」精简呈现，不堆砌刷屏；也支持从剪贴板一键导入 JSON 或 Markdown 链接列表。
+  - 在 `日报 → ⚙` 支持填写 **「我的关注方向 / 品类偏重」**，点击 **「复制 AI 日报提示词」** 时会自动填入当前电脑路径与自定义偏好（详见 [外部 AI 日报提示词模板](docs/AI-DIGEST-PROMPT.md)），千人千面、零硬编码。
 - **可选 OpenAI 兼容 API 中文速览**：零配置即可免费使用；如需内置一键生成「3 句话今日速览」与更凝练的中文亮点，可在 `⚙` 中填入自己的 OpenAI 兼容接口（内置 DeepSeek / OpenAI / 硅基流动快捷预设与「测试连接」），API Key 仅保存在本机 `设置.json`，绝不上传。
-- **行动闭环**：按 `全部 / AI 要闻 / LINUX DO / 科研 / 已收藏` 一键筛选，点击标题浏览器打开原文，点击 **「＋ 转计划」** 直接加入当日待办并自动将原文链接与摘要记入备注；切换顶部「查看日期」还能随时回看历史日报。
+- **行动闭环**：按 `全部 / 政策动态 / AI 要闻 / 科研 / LINUX DO / 已收藏` 一键筛选，点击标题浏览器打开原文，点击 **「＋ 转计划」** 直接加入当日待办并自动将原文链接与摘要记入备注；切换顶部「查看日期」还能随时回看历史日报。
 
 ### 10. 数据安全与跨电脑一键迁移
 - **多层本地保护**：每次保存自动写入临时文件并备份 `.bak`，每天首次保存自动生成 `每日备份/` 快照；删除的任务进入持久化回收站，底部「恢复删除」或 `Ctrl+Z` 随时找回；所有记录同步生成易读的 `记录归档/*.md`。
@@ -163,7 +163,7 @@ cd TomorrowNote
 powershell -NoProfile -STA -ExecutionPolicy Bypass -File .\Planner.ps1 -SelfTest
 
 # 构建干净的 Windows 便携发布包（输出至 dist/ 目录）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.2.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.2.1
 ```
 
 > **贡献提示**：Windows PowerShell 5.1 解析含中文的 `.ps1` 文件需要 **UTF-8 with BOM** 编码，修改脚本后请务必运行 `-SelfTest` 确认 BOM 校验通过。

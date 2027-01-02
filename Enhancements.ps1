@@ -149,6 +149,7 @@ function Load-PlannerSettings {
                 maxItems        = if ($dRaw.maxItems -and [int]$dRaw.maxItems -ge 4) { [int]$dRaw.maxItems } else { 10 }
                 keywords        = if ($null -ne $dRaw.keywords) { [string]$dRaw.keywords } else { '' }
                 excludeKeywords = if ($null -ne $dRaw.excludeKeywords) { [string]$dRaw.excludeKeywords } else { $null }
+                focusTopic      = if ($null -ne $dRaw.focusTopic) { [string]$dRaw.focusTopic } else { '' }
                 apiBaseUrl      = [string]$dRaw.apiBaseUrl
                 apiModel        = [string]$dRaw.apiModel
                 apiKey          = [string]$dRaw.apiKey

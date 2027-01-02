@@ -163,7 +163,7 @@ cd TomorrowNote
 powershell -NoProfile -STA -ExecutionPolicy Bypass -File .\Planner.ps1 -SelfTest
 
 # 构建干净的 Windows 便携发布包（输出至 dist/ 目录）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.2.1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.2.2
 ```
 
 > **贡献提示**：Windows PowerShell 5.1 解析含中文的 `.ps1` 文件需要 **UTF-8 with BOM** 编码，修改脚本后请务必运行 `-SelfTest` 确认 BOM 校验通过。

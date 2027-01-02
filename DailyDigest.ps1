@@ -12,9 +12,13 @@ function Get-DefaultDigestSources {
         @{ name = '量子位'; url = 'https://www.qbitai.com/feed'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
         @{ name = 'InfoQ中文'; url = 'https://www.infoq.cn/feed'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
         @{ name = '极客公园'; url = 'https://www.geekpark.net/rss'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'Solidot'; url = 'https://www.solidot.org/index.rss'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
         @{ name = 'OpenAI'; url = 'https://openai.com/news/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
         @{ name = 'DeepMind'; url = 'https://deepmind.google/blog/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
-        @{ name = 'MIT Tech Review'; url = 'https://www.technologyreview.com/feed/'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'MIT Tech Review'; url = 'https://www.technologyreview.com/feed/'; category = '科研'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'Nature News'; url = 'https://www.nature.com/nature.rss'; category = '科研'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'Science News'; url = 'https://www.science.org/rss/news_current.xml'; category = '科研'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'IEEE Spectrum'; url = 'https://spectrum.ieee.org/feeds/feed.rss'; category = '科研'; type = 'rss'; enabled = $true; requireKeyword = $true },
         @{ name = 'TechCrunch AI'; url = 'https://techcrunch.com/category/artificial-intelligence/feed/'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
         @{ name = 'The Verge AI'; url = 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
         @{ name = 'HuggingFace'; url = 'https://huggingface.co/blog/feed.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
@@ -27,7 +31,7 @@ function Get-DefaultDigestExcludeKeywords {
 }
 function Get-DefaultDigestSettings {
     return @{
-        schemaVersion   = 2
+        schemaVersion   = 3
         enabled         = $true
         autoFetchDaily  = $false
         forceChinese    = $true
@@ -61,9 +65,9 @@ function Get-DigestSettings {
     if ($null -eq $d.apiKey) { $d.apiKey = '' }
     if (-not $d.sources -or @($d.sources).Count -eq 0) { $d.sources = @(Get-DefaultDigestSources) }
 
-    # Seamless v1 -> v2 upgrade: drop noisy IT之家 default, add authoritative feeds & Chinese/noise defaults
-    if (-not $d.schemaVersion -or [int]$d.schemaVersion -lt 2) {
-        $d.schemaVersion = 2
+    # Seamless v1/v2 -> v3 upgrade: drop noisy IT之家 default, add authoritative policy/science feeds
+    if (-not $d.schemaVersion -or [int]$d.schemaVersion -lt 3) {
+        $d.schemaVersion = 3
         if (-not $d.excludeKeywords) { $d.excludeKeywords = $def.excludeKeywords }
         $d.forceChinese = $true
         $existingUrls = New-Object 'Collections.Generic.HashSet[string]'
@@ -673,10 +677,24 @@ function Draw-DailyDigest([string]$dateKey = $script:day) {
         $panel.Children.Add($card) | Out-Null
     }
 }
-function Start-DailyDigestRefresh {
+function Start-DailyDigestRefresh([switch]$ForceOverwrite) {
     if ($SelfTest -or $script:digestBusy) { return }
     $cfg = Get-DigestSettings
     $todayKey = (Get-Date).ToString('yyyy-MM-dd')
+    # First check if an external AI curator (e.g. scheduled task) already wrote a fresh file on disk
+    Sync-DailyDigestIfChanged
+    if (-not $ForceOverwrite) {
+        $curDig = Load-DailyDigest $todayKey
+        $extItems = if ($curDig) { @($curDig.items | Where-Object { $_.origin -eq 'external' }) } else { @() }
+        if ($extItems.Count -gt 0 -and $script:window -and $script:window.IsVisible) {
+            $ans = [Windows.MessageBox]::Show("今日已有外部 AI 精选日报（$($extItems.Count) 条，如定时任务或外部导入生成）。`n`n点「否」保留当前精选并仅刷新显示；`n点「是」改用内置 RSS 源重新抓取覆盖。", '明日便签 · 刷新确认', 'YesNo', 'Question', 'No')
+            if ($ans -ne 'Yes') {
+                Draw-DailyDigest $script:day
+                if ($script:status) { $script:status.Text = '已重新加载本地今日精选日报 · ' + (Get-Date -Format 'HH:mm') }
+                return
+            }
+        }
+    }
     $script:digestBusy = $true
     if ($script:RefreshDigest) { $script:RefreshDigest.IsEnabled = $false; $script:RefreshDigest.Content = '拉取中…' }
     if ($script:day -eq $todayKey) { Draw-DailyDigest $todayKey }
@@ -800,6 +818,7 @@ function Start-DailyDigestRefresh {
                         $pNode = $n.SelectSingleNode('*[local-name()="pubDate"]')
                         if (-not $pNode) { $pNode = $n.SelectSingleNode('*[local-name()="published"]') }
                         if (-not $pNode) { $pNode = $n.SelectSingleNode('*[local-name()="updated"]') }
+                        if (-not $pNode) { $pNode = $n.SelectSingleNode('*[local-name()="date"]') }
                         $pubText = ''; $ticks = 0L
                         if ($pNode -and $pNode.InnerText) {
                             $dt = [datetime]::MinValue
@@ -833,24 +852,35 @@ function Start-DailyDigestRefresh {
                 if ($ex -and $hay.IndexOf($ex, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $isNoise = $true; break }
             }
             if ($isNoise) { continue }
+            if ($it.category -ne 'LINUX DO' -and $hay -match '政策|法案|监管|教育部|科技部|基金委|国自然|扩招|安家费|青椒|高校|人才计划|出口管制|禁令|制裁|补贴|合规|立法|白皮书|\bAct\b|\bregulation\b|\bpolicy\b|\bfunding\b|\bgrant\b|\btariff\b|\bNSF\b|\bNIH\b') {
+                $it.category = '政策动态'
+            }
             $hits = 0
             foreach ($kw in $keywords) {
                 if ($hay.IndexOf($kw, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits++ }
             }
-            if ($it.requireKeyword -and $keywords.Count -gt 0 -and $hits -eq 0) { continue }
+            if ($it.requireKeyword -and $keywords.Count -gt 0 -and $hits -eq 0 -and $it.category -ne '政策动态') { continue }
             $it.score = ($hits * 100) + $(if ($it.sortTicks -gt 0) { [int]([Math]::Max(0, 60 - ((Get-Date) - [datetime]::new($it.sortTicks)).TotalHours)) } else { 10 })
             [void]$scored.Add($it)
         }
 
-        # Balanced candidate pool (reserve dedicated slots for Research papers so AI news doesn't crowd them out)
+        # Balanced candidate pool (reserve dedicated slots for Policy & Research so AI news doesn't crowd them out)
         $hasApi = [bool]($apiBase -and $apiModel -and $apiKey)
         $poolCap = if ($hasApi) { [Math]::Min(20, $maxItems * 2) } else { $maxItems + 4 }
         $selected = New-Object Collections.ArrayList
         $perSource = @{}
         $ordered = @($scored | Sort-Object @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.sortTicks }; Descending = $true })
+        $policyReserved = [Math]::Min(3, [Math]::Max(2, [int][Math]::Floor($maxItems / 3)))
+        foreach ($it in @($ordered | Where-Object { $_.category -eq '政策动态' })) {
+            if (@($selected | Where-Object { $_.category -eq '政策动态' }).Count -ge $policyReserved) { break }
+            $sn = [string]$it.source
+            $perSource[$sn] = $(if ($perSource.ContainsKey($sn)) { $perSource[$sn] + 1 } else { 1 })
+            [void]$selected.Add($it)
+        }
         $researchReserved = [Math]::Min(3, [Math]::Max(2, [int][Math]::Floor($maxItems / 4)))
         foreach ($it in @($ordered | Where-Object { $_.category -eq '科研' })) {
-            if ($selected.Count -ge $researchReserved) { break }
+            if (@($selected | Where-Object { $_.category -eq '科研' }).Count -ge $researchReserved) { break }
+            if ($selected -contains $it) { continue }
             $sn = [string]$it.source
             $perSource[$sn] = $(if ($perSource.ContainsKey($sn)) { $perSource[$sn] + 1 } else { 1 })
             [void]$selected.Add($it)
@@ -1291,7 +1321,7 @@ function Show-DigestSettings {
     $cfgRef = $cfg
     $dialog.FindName('CancelBtn').Add_Click({ $dialog.Close() }.GetNewClosure())
     $dialog.FindName('SaveBtn').Add_Click({
-        $cfgRef.schemaVersion = 2
+        $cfgRef.schemaVersion = 3
         $cfgRef.enabled = [bool]$chkEnabled.IsChecked
         $cfgRef.autoFetchDaily = [bool]$chkAuto.IsChecked
         $cfgRef.forceChinese = [bool]$chkForceZh.IsChecked

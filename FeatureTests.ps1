@@ -185,6 +185,12 @@ $convertedTask = Convert-DigestItemToTask $loadedDig.items[0] '2026-09-07'
 if (-not $convertedTask -or $convertedTask.notes -notmatch 'https://linux.do/t/topic/12345') { throw 'Digest convert to task failed' }
 Draw-DailyDigest '2026-09-07'
 if ($script:DigestList.Children.Count -lt 2) { throw 'Digest UI render failed' }
+$exListTest = @((Get-DefaultDigestExcludeKeywords) -split '[,，]+')
+if (-not (Test-DigestItemExcluded '两年抱仨：OpenAI CEO 奥尔特曼与丈夫迎来第三个孩子，晒出一家五口合照' 'IT之家消息' $exListTest)) { throw 'Noise blacklist failed to block family gossip' }
+if (Test-DigestItemExcluded 'OpenAI 发布新一代开源推理模型，科研与编程评测大幅领先' '支持长上下文与工具调用' $exListTest) { throw 'Noise blacklist falsely blocked genuine AI news' }
+if (-not (Test-HasChinese '人工智能科研进展') -or (Test-HasChinese 'Scaling Multimodal Reasoning')) { throw 'Test-HasChinese failed' }
+$portablePrompt = Get-ExternalDigestPrompt 'D:\CustomPath\每日日报'
+if ($portablePrompt -notmatch 'D:\\CustomPath\\每日日报' -or $portablePrompt -match 'C:\\Users\\') { throw 'Portable external prompt failed' }
 $script:digestFilter = 'all'
 $script:expandedTaskIds.Clear()
 $script:subtaskComposerIds.Clear()

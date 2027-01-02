@@ -513,6 +513,16 @@ $script:ImportSchedule.Add_Click({ Start-ScheduleImport })
 $script:PasteSchedule.Add_Click({ Start-ScheduleImport -FromClipboard })
 $script:RefreshDigest.Add_Click({ Start-DailyDigestRefresh })
 $script:DigestSettings.Add_Click({ Show-DigestSettings })
+$script:Tabs.Add_SelectionChanged({
+    if ($script:DigestTab -and $script:Tabs.SelectedItem -eq $script:DigestTab) {
+        Sync-DailyDigestIfChanged
+    }
+})
+$script:window.Add_Activated({
+    if ($script:DigestTab -and $script:Tabs.SelectedItem -eq $script:DigestTab) {
+        Sync-DailyDigestIfChanged
+    }
+})
 $script:AddToday.Add_Click({ Add-Task $script:TodayInput $script:day })
 $script:AddTomorrow.Add_Click({ Add-Task $script:TomorrowInput (Next-Day) })
 $script:TodayInput.Add_KeyDown({ if ($_.Key -eq 'Return') { Add-Task $script:TodayInput $script:day; $_.Handled = $true } })
@@ -548,6 +558,7 @@ $timer.Add_Tick({
         if ($wasToday) { $script:Date.SelectedDate = (Get-Date).Date }
         Invoke-AutoDigestIfNeeded
     }
+    Sync-DailyDigestIfChanged
 })
 $script:Date.SelectedDate = (Get-Date).Date
 $script:window.Add_Closing({

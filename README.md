@@ -4,11 +4,11 @@
 
 **一款极致轻量、免安装、纯本地的 Windows 桌面计划便签**
 
-无需注册账号 · 无需安装运行环境 · 发布包仅 95 KB · 数据掌握在自己电脑
+无需注册账号 · 无需安装运行环境 · 发布包仅约 100 KB · 数据掌握在自己电脑
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-4E8B6C?style=flat-square)
 ![Runtime](https://img.shields.io/badge/Dependency-Zero%20%28Built--in%20PowerShell%20%2B%20WPF%29-365D4C?style=flat-square)
-![Size](https://img.shields.io/badge/Package-%3C%20100%20KB-709678?style=flat-square)
+![Size](https://img.shields.io/badge/Package-~100%20KB-709678?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Privacy-Local--First-2F5B43?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-52705D?style=flat-square)
 
@@ -22,7 +22,7 @@
 
 **明日便签**回归桌面便签最纯粹的初衷——**轻量化、低打扰、打开就能写、写完就收起**：
 
-- **极致轻量**：基于 Windows 系统自带的 PowerShell + WPF，完整发布包不足 **100 KB**（解压仅约 350 KB），双击即开，不装 Electron、不装 Python、不装任何第三方运行库。
+- **极致轻量**：基于 Windows 系统自带的 PowerShell + WPF，完整发布包仅约 **100 KB**（解压约 360 KB），双击即开，不装 Electron、不装 Python、不装任何第三方运行库。
 - **即拿即用**：解压即可运行，收起后化作桌面上一个精致的圆形悬浮图标（不占任务栏），随叫随到。
 - **本地优先、零上传**：所有计划、总结、截图与周回顾均保存在本地文件夹，无账号、不上传隐私数据，随时一键打包迁移；内置「今日日报」默认不主动联网，按需刷新拉取公开源或用户自配 API，不需要时也可一键隐藏。
 
@@ -101,12 +101,15 @@
 - **高分屏自适应**：自动按屏幕可用工作区（DPI 缩放与任务栏）限制主窗口与所有子弹窗高度，在 1080p@150% 笔记本与多显示器切换环境下均不超屏、不丢失窗口。
 - **二次启动自动唤醒**：已收起到图标或托盘时，再次双击启动文件会在 0.3 秒内直接唤醒窗口。
 
-### 9. 清爽「今日日报」（AI 要闻 · 科研前沿 · 社区精选，按需联网）
+### 9. 清爽全中文「今日日报」（AI 要闻 · 科研前沿 · 社区精选，按需联网）
 - **独立轻量栏目**：位于顶部 `今天 | 总结 | 明天 | 日报`，默认不主动联网（可按需点击「刷新」或在 `⚙` 中开启「每日首次打开自动更新」，不想要时也可在设置中彻底隐藏该栏目）。
-- **内置公开源 + 外部投喂双通道**：
-  - 内置经过实测的公开 AI / 科技 RSS 与 HuggingFace Daily Papers 论文源，支持后台异步拉取、关键词筛选与去重，每日限额 6～15 条，60 秒扫完重点不过载。
-  - 同时支持**外部 JSON 投喂**（任意定时脚本或 AI 助手写入 `每日日报/YYYY-MM-DD.json` 即可直接展示）与**剪贴板一键导入**（兼容 JSON 与 Markdown 链接列表），轻松接入 LINUX DO 等带验证的社区精选。
-- **可选 OpenAI 兼容 API 中文速览**：零配置即可免费使用；如需更精炼的「3 句话今日速览」与中文一句话亮点，可在 `⚙` 设置中填写自己的 OpenAI 兼容接口（内置 DeepSeek / OpenAI / 硅基流动快捷预设与「测试连接」），API Key 仅保存在本机 `设置.json`，绝不上传。
+- **高质量去噪 + 100% 中文展示**：
+  - 默认内置国内外权威科技与科研源（量子位、InfoQ 中文、极客公园、OpenAI、DeepMind、MIT Tech Review、TechCrunch AI、The Verge AI、HuggingFace、HF Daily Papers），支持 GZip 解压与科研论文配额保护。
+  - 内置可编辑**屏蔽词黑名单**，自动剔除高管家庭八卦、促销优惠、营销软文等低价值噪音；默认开启 **「全部中文显示」**，英文条目自动翻译为中文（也可配置自己的 OpenAI 兼容 API 进行更深度的筛选与中文编译）。
+- **开放 JSON 协议 + 可移植外部 AI 定时投喂**：
+  - 支持任意外部 AI 助手或定时任务（如 Kettu / Claude / Codex / OpenClaw / Cron 脚本）将精选中文日报写入 `每日日报/YYYY-MM-DD.json`，明日便签**自动检测文件更新并热加载**，无需重启；也支持从剪贴板一键导入 JSON 或 Markdown 链接列表。
+  - 在 `日报 → ⚙` 点击 **「复制 AI 日报提示词」**，程序会自动填入当前电脑的日报路径并生成完整高标准提示词（详见 [外部 AI 日报提示词模板](docs/AI-DIGEST-PROMPT.md)），零硬编码、开箱即用。
+- **可选 OpenAI 兼容 API 中文速览**：零配置即可免费使用；如需内置一键生成「3 句话今日速览」与更凝练的中文亮点，可在 `⚙` 中填入自己的 OpenAI 兼容接口（内置 DeepSeek / OpenAI / 硅基流动快捷预设与「测试连接」），API Key 仅保存在本机 `设置.json`，绝不上传。
 - **行动闭环**：按 `全部 / AI 要闻 / LINUX DO / 科研 / 已收藏` 一键筛选，点击标题浏览器打开原文，点击 **「＋ 转计划」** 直接加入当日待办并自动将原文链接与摘要记入备注；切换顶部「查看日期」还能随时回看历史日报。
 
 ### 10. 数据安全与跨电脑一键迁移
@@ -160,7 +163,7 @@ cd TomorrowNote
 powershell -NoProfile -STA -ExecutionPolicy Bypass -File .\Planner.ps1 -SelfTest
 
 # 构建干净的 Windows 便携发布包（输出至 dist/ 目录）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.1.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 1.2.0
 ```
 
 > **贡献提示**：Windows PowerShell 5.1 解析含中文的 `.ps1` 文件需要 **UTF-8 with BOM** 编码，修改脚本后请务必运行 `-SelfTest` 确认 BOM 校验通过。

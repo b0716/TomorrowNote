@@ -142,14 +142,17 @@ function Load-PlannerSettings {
                 }
             }
             $digestObj = @{
-                enabled        = if ($null -ne $dRaw.enabled) { [bool]$dRaw.enabled } else { $true }
-                autoFetchDaily = [bool]$dRaw.autoFetchDaily
-                maxItems       = if ($dRaw.maxItems -and [int]$dRaw.maxItems -ge 4) { [int]$dRaw.maxItems } else { 10 }
-                keywords       = if ($null -ne $dRaw.keywords) { [string]$dRaw.keywords } else { '' }
-                apiBaseUrl     = [string]$dRaw.apiBaseUrl
-                apiModel       = [string]$dRaw.apiModel
-                apiKey         = [string]$dRaw.apiKey
-                sources        = @($dSources)
+                schemaVersion   = if ($null -ne $dRaw.schemaVersion) { [int]$dRaw.schemaVersion } else { 1 }
+                enabled         = if ($null -ne $dRaw.enabled) { [bool]$dRaw.enabled } else { $true }
+                autoFetchDaily  = [bool]$dRaw.autoFetchDaily
+                forceChinese    = if ($null -ne $dRaw.forceChinese) { [bool]$dRaw.forceChinese } else { $true }
+                maxItems        = if ($dRaw.maxItems -and [int]$dRaw.maxItems -ge 4) { [int]$dRaw.maxItems } else { 10 }
+                keywords        = if ($null -ne $dRaw.keywords) { [string]$dRaw.keywords } else { '' }
+                excludeKeywords = if ($null -ne $dRaw.excludeKeywords) { [string]$dRaw.excludeKeywords } else { $null }
+                apiBaseUrl      = [string]$dRaw.apiBaseUrl
+                apiModel        = [string]$dRaw.apiModel
+                apiKey          = [string]$dRaw.apiKey
+                sources         = @($dSources)
             }
         } elseif (Get-Command Get-DefaultDigestSettings -ErrorAction SilentlyContinue) {
             $digestObj = Get-DefaultDigestSettings

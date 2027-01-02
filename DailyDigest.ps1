@@ -4,26 +4,40 @@ $script:digestBusy = $false
 $script:digestAsync = $null
 $script:digestPollTimer = $null
 $script:digestAutoTriggeredDate = ''
+$script:digestLoadedKey = ''
+$script:digestLoadedMtimeUtc = [datetime]::MinValue
 
+function Get-DefaultDigestSources {
+    return @(
+        @{ name = '量子位'; url = 'https://www.qbitai.com/feed'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'InfoQ中文'; url = 'https://www.infoq.cn/feed'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = '极客公园'; url = 'https://www.geekpark.net/rss'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'OpenAI'; url = 'https://openai.com/news/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'DeepMind'; url = 'https://deepmind.google/blog/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'MIT Tech Review'; url = 'https://www.technologyreview.com/feed/'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
+        @{ name = 'TechCrunch AI'; url = 'https://techcrunch.com/category/artificial-intelligence/feed/'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'The Verge AI'; url = 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'HuggingFace'; url = 'https://huggingface.co/blog/feed.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
+        @{ name = 'HF Daily Papers'; url = 'https://huggingface.co/api/daily_papers'; category = '科研'; type = 'hf_papers'; enabled = $true; requireKeyword = $false },
+        @{ name = 'LINUX DO'; url = 'https://linux.do/latest.rss'; category = 'LINUX DO'; type = 'rss'; enabled = $false; requireKeyword = $true }
+    )
+}
+function Get-DefaultDigestExcludeKeywords {
+    return '孩子,丈夫,妻子,老公,老婆,结婚,离婚,婚礼,合照,生子,抱仨,怀孕,孕期,育儿,家庭,私生活,八卦,绯闻,恋情,出轨,首富,豪宅,游艇,晒出,穿搭,促销,特价,国补,薅羊毛,立减,优惠券,首发价,秒杀,拼多多,开箱,抽奖,明星,艺人,综艺,票房,手游,皮肤,车展,试驾,股价异动,花边,怒怼,family,baby,child,children,husband,wife,wedding,married,divorce,instagram,selfie,gossip,personal life,deal,discount,coupon,sale'
+}
 function Get-DefaultDigestSettings {
     return @{
-        enabled        = $true
-        autoFetchDaily = $false
-        maxItems       = 10
-        keywords       = 'AI,大模型,LLM,Agent,模型,开源,科研,论文,DeepSeek,Claude,Gemini,GPT,OpenAI,Transformer,机器人,具身,强化学习,多模态,算力,芯片,编程,MCP,LINUX DO'
-        apiBaseUrl     = ''
-        apiModel       = ''
-        apiKey         = ''
-        sources        = @(
-            @{ name = '量子位'; url = 'https://www.qbitai.com/feed'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
-            @{ name = 'IT之家'; url = 'https://www.ithome.com/rss/'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
-            @{ name = 'OpenAI'; url = 'https://openai.com/news/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
-            @{ name = 'DeepMind'; url = 'https://deepmind.google/blog/rss.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
-            @{ name = 'HuggingFace'; url = 'https://huggingface.co/blog/feed.xml'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $false },
-            @{ name = 'HF Daily Papers'; url = 'https://huggingface.co/api/daily_papers'; category = '科研'; type = 'hf_papers'; enabled = $true; requireKeyword = $false },
-            @{ name = 'Hacker News'; url = 'https://hnrss.org/frontpage'; category = 'AI 要闻'; type = 'rss'; enabled = $true; requireKeyword = $true },
-            @{ name = 'LINUX DO'; url = 'https://linux.do/latest.rss'; category = 'LINUX DO'; type = 'rss'; enabled = $false; requireKeyword = $true }
-        )
+        schemaVersion   = 2
+        enabled         = $true
+        autoFetchDaily  = $false
+        forceChinese    = $true
+        maxItems        = 10
+        keywords        = 'AI,大模型,LLM,Agent,模型,开源,科研,论文,DeepSeek,Claude,Gemini,GPT,OpenAI,Anthropic,Transformer,机器人,具身,强化学习,多模态,算力,芯片,编程,MCP,基准,评测,推理,微调,LINUX DO'
+        excludeKeywords = (Get-DefaultDigestExcludeKeywords)
+        apiBaseUrl      = ''
+        apiModel        = ''
+        apiKey          = ''
+        sources         = @(Get-DefaultDigestSources)
     }
 }
 function Get-DigestSettings {
@@ -36,13 +50,115 @@ function Get-DigestSettings {
     $d = $script:settings.digest
     if ($null -eq $d.enabled) { $d.enabled = $true }
     if ($null -eq $d.autoFetchDaily) { $d.autoFetchDaily = $false }
+    if ($null -eq $d.forceChinese) { $d.forceChinese = $true }
     if (-not $d.maxItems -or [int]$d.maxItems -lt 4) { $d.maxItems = 10 }
     if ($null -eq $d.keywords) { $d.keywords = $def.keywords }
+    if ($null -eq $d.excludeKeywords) { $d.excludeKeywords = $def.excludeKeywords }
     if ($null -eq $d.apiBaseUrl) { $d.apiBaseUrl = '' }
     if ($null -eq $d.apiModel) { $d.apiModel = '' }
     if ($null -eq $d.apiKey) { $d.apiKey = '' }
-    if (-not $d.sources -or @($d.sources).Count -eq 0) { $d.sources = @($def.sources) }
+    if (-not $d.sources -or @($d.sources).Count -eq 0) { $d.sources = @(Get-DefaultDigestSources) }
+
+    # Seamless v1 -> v2 upgrade: drop noisy IT之家 default, add authoritative feeds & Chinese/noise defaults
+    if (-not $d.schemaVersion -or [int]$d.schemaVersion -lt 2) {
+        $d.schemaVersion = 2
+        if (-not $d.excludeKeywords) { $d.excludeKeywords = $def.excludeKeywords }
+        $d.forceChinese = $true
+        $existingUrls = New-Object 'Collections.Generic.HashSet[string]'
+        $upgraded = New-Object Collections.ArrayList
+        foreach ($s in @($d.sources)) {
+            if (-not $s -or -not $s.url) { continue }
+            if ($s.url -match 'ithome\.com/rss' -or $s.url -match 'hnrss\.org/frontpage') { continue }
+            if ($existingUrls.Add($s.url.ToLowerInvariant())) { [void]$upgraded.Add($s) }
+        }
+        foreach ($ds in @(Get-DefaultDigestSources)) {
+            if ($existingUrls.Add($ds.url.ToLowerInvariant())) { [void]$upgraded.Add($ds) }
+        }
+        $d.sources = @($upgraded)
+        if (-not $SelfTest) { try { Save-PlannerSettings } catch { } }
+    }
     return $d
+}
+function Test-HasChinese([string]$text, [int]$minChars = 3) {
+    if (-not $text) { return $false }
+    return ([regex]::Matches($text, '[\u4e00-\u9fff]').Count -ge $minChars)
+}
+function Test-DigestItemExcluded([string]$title, [string]$summary, [string[]]$excludeList) {
+    if (-not $excludeList -or $excludeList.Count -eq 0) { return $false }
+    $hay = ([string]$title) + ' ' + ([string]$summary)
+    foreach ($ex in $excludeList) {
+        $term = ([string]$ex).Trim()
+        if (-not $term) { continue }
+        if ($hay.IndexOf($term, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    }
+    return $false
+}
+function Get-ExternalDigestPrompt([string]$targetDir = '') {
+    $dir = if ($targetDir) { $targetDir } else { Join-Path $script:root '每日日报' }
+    $tpl = @'
+你是一位专注 AI 前沿、大模型发布、科研突破与硬核开发者社区的高级科技日报主编。
+今天请你主动联网搜索并筛选过去 24~48 小时内最具价值的国内外权威资讯，整理生成一份 100% 简体中文的今日日报，并写入本地 JSON 文件供「明日便签」直接展示。
+
+【输出文件路径】
+{DIGEST_DIR}\<今天日期YYYY-MM-DD>.json
+（请按本机当前日期命名，使用 UTF-8 编码保存；若目录不存在请先创建）
+
+【优先检索的权威大站与高质量来源（国内外兼顾）】
+1. 国际权威科技媒体与官方博客：OpenAI Blog、Anthropic News、Google DeepMind / Google AI Blog、Hugging Face Blog、MIT Technology Review、Nature / Science News、TechCrunch AI、The Verge AI、Ars Technica、arXiv / Hugging Face Daily Papers。
+2. 国内权威科技与 AI 媒体：机器之心、量子位、新智元、InfoQ 中文、极客公园、36氪 AI 频道。
+3. 社区精选：LINUX DO 社区中与 AI 模型、开源工具、科研效率、编程工作流相关的高质量技术贴（若站点受限可结合公开检索结果，不要强行绕过验证）。
+
+【严格质量筛选红线（宁缺毋滥）】
+- 必须保留高信号硬核内容：新模型发布/开源权重/重大 API 更新、核心评测基准突破、高影响科研论文（AI/多模态/具身智能/机器人/传感器/AI4Science）、实用开源工具与科研工作流。
+- 严格剔除以下低质内容：高管私生活与家庭八卦（生子、结婚、合照、花边等）、纯情绪炒作/标题党、消费电子促销优惠/国补开箱、泛娱乐游戏、无实质技术进展的公关通稿或股市短线波动。
+
+【全中文与精简要求】
+- 所有字段（overview、title、summary）必须为自然、凝练的「简体中文」；允许保留官方模型名/专有名词缩写（如 DeepSeek、Gemini、Claude、Transformer、MCP），禁止残留整句英文。
+- 精选 8~10 条，按重要度排序，覆盖「AI 要闻」「科研」「LINUX DO」三类（若当日某类确无高价值条目可少选，不要硬凑水文）。
+- overview：提炼 3 句「今日速览」，每句 ≤ 34 字，直击今天最值得知道的变化。
+- 每条 title ≤ 34 字（清晰点出主体+核心进展），summary ≤ 58 字（讲清技术亮点、关键数据或对科研/工程的实际价值）。
+
+【严格 JSON 格式要求】
+只写入合法 JSON，字段结构如下：
+{
+  "date": "YYYY-MM-DD",
+  "updatedAt": "YYYY-MM-DD HH:mm",
+  "note": "AI 精选 · 权威信源",
+  "overview": [
+    "第一句今日核心速览（≤34字）",
+    "第二句今日核心速览（≤34字）",
+    "第三句今日核心速览（≤34字）"
+  ],
+  "items": [
+    {
+      "title": "简体中文精炼标题",
+      "summary": "简体中文一句话亮点摘要（讲清核心价值）",
+      "url": "https://原文真实可访问链接",
+      "source": "来源媒体名（如 OpenAI / MIT Tech Review / 机器之心 / HF Daily Papers / LINUX DO）",
+      "category": "AI 要闻",
+      "publishedAt": "MM-DD HH:mm",
+      "starred": false,
+      "origin": "external"
+    }
+  ]
+}
+注意：category 只能取 "AI 要闻"、"科研"、"LINUX DO" 三者之一；url 必须是检索到的真实原文链接，禁止编造链接或新闻；若当日已有旧文件，先保留其中 starred=true 的收藏条目再合并去重写入。
+'@
+    return $tpl.Replace('{DIGEST_DIR}', $dir)
+}
+function Sync-DailyDigestIfChanged {
+    if ($SelfTest -or $script:digestBusy -or -not $script:DigestList) { return }
+    $path = Get-DigestFilePath $script:day
+    $curMtime = [datetime]::MinValue
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        try { $curMtime = (Get-Item -LiteralPath $path).LastWriteTimeUtc } catch { }
+    }
+    if ($script:digestLoadedKey -ne $script:day -or $script:digestLoadedMtimeUtc -ne $curMtime) {
+        Draw-DailyDigest $script:day
+        if ($curMtime -gt [datetime]::MinValue -and $script:status) {
+            $script:status.Text = '已同步最新日报 · ' + (Get-Date -Format 'HH:mm')
+        }
+    }
 }
 function Apply-DigestTabVisibility {
     if (-not $script:DigestTab) { return }
@@ -369,6 +485,9 @@ function Draw-DailyDigest([string]$dateKey = $script:day) {
     $brush = [Windows.Media.BrushConverter]::new()
     $todayKey = (Get-Date).ToString('yyyy-MM-dd')
     $isToday = ($dateKey -eq $todayKey)
+    $digPath = Get-DigestFilePath $dateKey
+    $script:digestLoadedKey = $dateKey
+    $script:digestLoadedMtimeUtc = if (Test-Path -LiteralPath $digPath -PathType Leaf) { try { (Get-Item -LiteralPath $digPath).LastWriteTimeUtc } catch { [datetime]::MinValue } } else { [datetime]::MinValue }
     $dig = Load-DailyDigest $dateKey
 
     if ($script:DigestSubtitle) {
@@ -536,13 +655,15 @@ function Start-DailyDigestRefresh {
         @{ name = [string]$_.name; url = [string]$_.url; category = [string]$_.category; type = [string]$_.type; requireKeyword = [bool]$_.requireKeyword }
     })
     $kwList = @(([string]$cfg.keywords) -split '[,，\r\n]+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $exList = @(([string]$cfg.excludeKeywords) -split '[,，\r\n]+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $forceZh = [bool]$cfg.forceChinese
     $maxItems = [int]$cfg.maxItems
     $apiBase = ([string]$cfg.apiBaseUrl).Trim()
     $apiModel = ([string]$cfg.apiModel).Trim()
     $apiKey = ([string]$cfg.apiKey).Trim()
 
     $worker = {
-        param($sources, $keywords, $maxItems, $apiBase, $apiModel, $apiKey)
+        param($sources, $keywords, $excludeList, $forceZh, $maxItems, $apiBase, $apiModel, $apiKey)
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         function Clean-Html([string]$raw, [int]$lim = 110) {
             if (-not $raw) { return '' }
@@ -553,13 +674,51 @@ function Start-DailyDigestRefresh {
             if ($s.Length -gt $lim) { $s = $s.Substring(0, $lim).TrimEnd() + '…' }
             return $s
         }
+        function Has-Zh([string]$s, [int]$minC = 3) {
+            if (-not $s) { return $false }
+            return ([regex]::Matches($s, '[\u4e00-\u9fff]').Count -ge $minC)
+        }
+        function Translate-ToZh([string]$text) {
+            if (-not $text -or (Has-Zh $text 3)) { return $text }
+            $q = [Uri]::EscapeDataString($text)
+            # 1) Try Google GTX public endpoint (fast & clean)
+            try {
+                $reqT = [Net.HttpWebRequest]::Create("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=$q")
+                $reqT.Timeout = 3500; $reqT.ReadWriteTimeout = 3500; $reqT.UserAgent = 'Mozilla/5.0'
+                $reqT.AutomaticDecompression = [Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
+                $respT = $reqT.GetResponse()
+                $srT = New-Object IO.StreamReader($respT.GetResponseStream(), [Text.Encoding]::UTF8)
+                $rawT = $srT.ReadToEnd(); $srT.Dispose(); $respT.Dispose()
+                $arrT = $rawT | ConvertFrom-Json
+                $sb = New-Object Text.StringBuilder
+                foreach ($seg in @($arrT[0])) {
+                    if ($seg -and $seg[0]) { [void]$sb.Append([string]$seg[0]) }
+                }
+                $zh = $sb.ToString().Trim()
+                if (Has-Zh $zh 2) { return $zh }
+            } catch { }
+            # 2) Fallback to MyMemory free endpoint
+            try {
+                $reqM = [Net.HttpWebRequest]::Create("https://api.mymemory.translated.net/get?q=$q&langpair=en|zh-CN")
+                $reqM.Timeout = 4000; $reqM.ReadWriteTimeout = 4000; $reqM.UserAgent = 'TomorrowNote/1.2'
+                $reqM.AutomaticDecompression = [Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
+                $respM = $reqM.GetResponse()
+                $srM = New-Object IO.StreamReader($respM.GetResponseStream(), [Text.Encoding]::UTF8)
+                $rawM = $srM.ReadToEnd(); $srM.Dispose(); $respM.Dispose()
+                $objM = $rawM | ConvertFrom-Json
+                $zh2 = ([string]$objM.responseData.translatedText).Trim()
+                if (Has-Zh $zh2 2) { return $zh2 }
+            } catch { }
+            return $text
+        }
         $fetched = New-Object Collections.ArrayList
         $errors = New-Object Collections.ArrayList
         foreach ($src in $sources) {
             try {
                 $req = [Net.HttpWebRequest]::Create($src.url)
                 $req.Timeout = 7000; $req.ReadWriteTimeout = 7000
-                $req.UserAgent = 'TomorrowNote/1.1 (+https://github.com/b0716/TomorrowNote)'
+                $req.AutomaticDecompression = [Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
+                $req.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) TomorrowNote/1.2'
                 $resp = $req.GetResponse()
                 $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
                 $body = $sr.ReadToEnd(); $sr.Dispose(); $resp.Dispose()
@@ -630,13 +789,18 @@ function Start-DailyDigestRefresh {
             }
         }
 
-        # Filter, score & deduplicate
+        # Filter (hard noise blacklist + keywords), score & deduplicate
         $seen = New-Object 'Collections.Generic.HashSet[string]'
         $scored = New-Object Collections.ArrayList
         foreach ($it in $fetched) {
             $dedup = if ($it.url) { $it.url.ToLowerInvariant() } else { $it.title.ToLowerInvariant() }
             if (-not $seen.Add($dedup)) { continue }
             $hay = $it.title + ' ' + $it.summary
+            $isNoise = $false
+            foreach ($ex in $excludeList) {
+                if ($ex -and $hay.IndexOf($ex, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $isNoise = $true; break }
+            }
+            if ($isNoise) { continue }
             $hits = 0
             foreach ($kw in $keywords) {
                 if ($hay.IndexOf($kw, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits++ }
@@ -646,21 +810,31 @@ function Start-DailyDigestRefresh {
             [void]$scored.Add($it)
         }
 
-        # Balanced selection across sources/categories so one noisy feed doesn't dominate
+        # Balanced candidate pool (reserve dedicated slots for Research papers so AI news doesn't crowd them out)
+        $hasApi = [bool]($apiBase -and $apiModel -and $apiKey)
+        $poolCap = if ($hasApi) { [Math]::Min(20, $maxItems * 2) } else { $maxItems + 4 }
         $selected = New-Object Collections.ArrayList
         $perSource = @{}
         $ordered = @($scored | Sort-Object @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.sortTicks }; Descending = $true })
+        $researchReserved = [Math]::Min(3, [Math]::Max(2, [int][Math]::Floor($maxItems / 4)))
+        foreach ($it in @($ordered | Where-Object { $_.category -eq '科研' })) {
+            if ($selected.Count -ge $researchReserved) { break }
+            $sn = [string]$it.source
+            $perSource[$sn] = $(if ($perSource.ContainsKey($sn)) { $perSource[$sn] + 1 } else { 1 })
+            [void]$selected.Add($it)
+        }
         foreach ($it in $ordered) {
-            if ($selected.Count -ge $maxItems) { break }
+            if ($selected.Count -ge $poolCap) { break }
+            if ($selected -contains $it) { continue }
             $sn = [string]$it.source
             $curCnt = if ($perSource.ContainsKey($sn)) { $perSource[$sn] } else { 0 }
             if ($curCnt -ge 3) { continue }
             $perSource[$sn] = $curCnt + 1
             [void]$selected.Add($it)
         }
-        if ($selected.Count -lt $maxItems) {
+        if ($selected.Count -lt $poolCap) {
             foreach ($it in $ordered) {
-                if ($selected.Count -ge $maxItems) { break }
+                if ($selected.Count -ge $poolCap) { break }
                 if ($selected -contains $it) { continue }
                 [void]$selected.Add($it)
             }
@@ -668,8 +842,9 @@ function Start-DailyDigestRefresh {
 
         $overview = @()
         $aiNote = ''
-        # Optional OpenAI-compatible AI Chinese digest & overview
-        if ($selected.Count -gt 0 -and $apiBase -and $apiModel -and $apiKey) {
+        $aiUsed = $false
+        # Optional OpenAI-compatible AI curation, noise rejection & 100% Chinese rewriting
+        if ($selected.Count -gt 0 -and $hasApi) {
             try {
                 $endpoint = $apiBase.TrimEnd('/')
                 if ($endpoint -notmatch '/chat/completions$') { $endpoint += '/chat/completions' }
@@ -678,7 +853,7 @@ function Start-DailyDigestRefresh {
                     $it = $selected[$i]
                     $promptLines += "[$i] ($($it.category)/$($it.source)) $($it.title) | $($it.summary)"
                 }
-                $sysPrompt = '你是极简科技与科研日报编辑。请将给定资讯整理成简洁中文：1) 提炼最多3条「今日速览」短句（每句不超过32字）；2) 为每条资讯提供自然简洁的中文标题(title_zh)和一句话亮点摘要(summary_zh，不超过48字，突出新模型/工具/核心结论)。严格只返回纯 JSON，格式：{"overview":["..."],"items":[{"index":0,"title_zh":"...","summary_zh":"..."}]}'
+                $sysPrompt = "你是严谨的科技与科研日报主编。请对候选条目执行【严格去噪筛选 + 100% 简体中文编译】：`n1) 坚决剔除（keep=false）：高管家庭/私生活八卦（如生子、结婚、合照等）、明星娱乐、消费促销/国补/开箱、无实质技术进展的公关水文或标题党。`n2) 仅保留对 AI、大模型、科研论文、开源工具、机器人/芯片/工程有真实价值的条目，最多保留 $maxItems 条并按价值降序排列。`n3) 所有输出（overview、title_zh、summary_zh）必须为自然精炼的简体中文（可保留模型或术语专有名词如 DeepSeek、Gemini、Transformer，禁止整句英文）。`n4) overview 提炼最多 3 句「今日速览」（每句不超过 34 字）；title_zh 不超过 34 字；summary_zh 不超过 56 字，突出技术突破或科研价值。`n严格只返回纯 JSON：{""overview"":[""...""],""items"":[{""index"":0,""keep"":true,""category"":""AI 要闻"",""title_zh"":""..."",""summary_zh"":""...""}]}"
                 $payload = @{
                     model = $apiModel
                     temperature = 0.2
@@ -689,7 +864,7 @@ function Start-DailyDigestRefresh {
                 } | ConvertTo-Json -Depth 6
                 $req = [Net.HttpWebRequest]::Create($endpoint)
                 $req.Method = 'POST'; $req.ContentType = 'application/json; charset=utf-8'
-                $req.Timeout = 30000; $req.ReadWriteTimeout = 30000
+                $req.Timeout = 35000; $req.ReadWriteTimeout = 35000
                 $req.Headers.Add('Authorization', 'Bearer ' + $apiKey)
                 $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
                 $req.ContentLength = $bytes.Length
@@ -705,22 +880,51 @@ function Start-DailyDigestRefresh {
                     $overview = @($aiObj.overview | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } | Select-Object -First 3)
                 }
                 if ($aiObj.items) {
+                    $curated = New-Object Collections.ArrayList
                     foreach ($aiIt in @($aiObj.items)) {
+                        if ($null -ne $aiIt.keep -and -not [bool]$aiIt.keep) { continue }
                         $idx = [int]$aiIt.index
                         if ($idx -ge 0 -and $idx -lt $selected.Count) {
-                            if ($aiIt.title_zh -and ([string]$aiIt.title_zh).Trim()) { $selected[$idx].title = ([string]$aiIt.title_zh).Trim() }
-                            if ($aiIt.summary_zh -and ([string]$aiIt.summary_zh).Trim()) { $selected[$idx].summary = ([string]$aiIt.summary_zh).Trim() }
+                            $target = $selected[$idx]
+                            if ($aiIt.title_zh -and ([string]$aiIt.title_zh).Trim()) { $target.title = ([string]$aiIt.title_zh).Trim() }
+                            if ($aiIt.summary_zh -and ([string]$aiIt.summary_zh).Trim()) { $target.summary = ([string]$aiIt.summary_zh).Trim() }
+                            if ($aiIt.category -in @('AI 要闻','LINUX DO','科研')) { $target.category = [string]$aiIt.category }
+                            [void]$curated.Add($target)
+                            if ($curated.Count -ge $maxItems) { break }
                         }
                     }
+                    if ($curated.Count -gt 0) { $selected = $curated }
                 }
-                $aiNote = 'AI 已总结'
+                $aiUsed = $true
+                $aiNote = 'AI 已筛选并编译中文'
             } catch {
-                $aiNote = 'AI 摘要暂不可用，已展示原文精简版'
+                $aiNote = 'AI 摘要暂不可用，已切换本地过滤与翻译'
             }
+        }
+
+        # Guarantee all-Chinese output when forceZh is enabled (translate or keep Chinese items)
+        if ($forceZh) {
+            $zhList = New-Object Collections.ArrayList
+            foreach ($it in $selected) {
+                if ($zhList.Count -ge $maxItems) { break }
+                if (-not (Has-Zh $it.title 3)) {
+                    $it.title = Translate-ToZh $it.title
+                }
+                if ($it.summary -and -not (Has-Zh $it.summary 3)) {
+                    $it.summary = Translate-ToZh $it.summary
+                }
+                if (Has-Zh $it.title 2) {
+                    [void]$zhList.Add($it)
+                }
+            }
+            if ($zhList.Count -gt 0) { $selected = $zhList }
+        } elseif ($selected.Count -gt $maxItems) {
+            $selected = New-Object Collections.ArrayList (, @($selected | Select-Object -First $maxItems))
         }
 
         $noteParts = @()
         if ($aiNote) { $noteParts += $aiNote }
+        elseif ($forceZh) { $noteParts += '已过滤八卦并全中文展示' }
         if ($errors.Count -gt 0) { $noteParts += ('部分源暂不可达：' + ($errors -join '、')) }
         return @{
             items    = @($selected)
@@ -730,7 +934,7 @@ function Start-DailyDigestRefresh {
     }
 
     $ps = [PowerShell]::Create()
-    [void]$ps.AddScript($worker).AddArgument($sourcesSnap).AddArgument($kwList).AddArgument($maxItems).AddArgument($apiBase).AddArgument($apiModel).AddArgument($apiKey)
+    [void]$ps.AddScript($worker).AddArgument($sourcesSnap).AddArgument($kwList).AddArgument($exList).AddArgument($forceZh).AddArgument($maxItems).AddArgument($apiBase).AddArgument($apiModel).AddArgument($apiKey)
     $handle = $ps.BeginInvoke()
     $script:digestAsync = @{ ps = $ps; handle = $handle; dateKey = $todayKey }
 
@@ -841,7 +1045,8 @@ function Show-DigestSettings {
       <TextBlock Text="常规显示" FontSize="12" FontWeight="SemiBold" Foreground="#2F5B43" Margin="0,0,0,8"/>
       <WrapPanel>
        <CheckBox x:Name="DlgEnabled" Content="在顶部显示「日报」栏目" FontSize="11.5" Margin="0,0,18,6"/>
-       <CheckBox x:Name="DlgAutoFetch" Content="每日首次打开自动更新今日日报" FontSize="11.5" Margin="0,0,0,6"/>
+       <CheckBox x:Name="DlgAutoFetch" Content="每日首次打开自动更新今日日报" FontSize="11.5" Margin="0,0,18,6"/>
+       <CheckBox x:Name="DlgForceZh" Content="全部中文显示（英文自动翻译，过滤八卦水文）" FontSize="11.5" Margin="0,0,0,6"/>
       </WrapPanel>
       <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
        <TextBlock Text="每日精选上限" FontSize="11" Foreground="#6F8275" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -883,7 +1088,10 @@ function Show-DigestSettings {
 
     <Border Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,10">
      <StackPanel>
-      <TextBlock Text="订阅源与关键词过滤" FontSize="12" FontWeight="SemiBold" Foreground="#2F5B43" Margin="0,0,0,6"/>
+      <DockPanel Margin="0,0,0,6">
+       <Button x:Name="ResetSrcBtn" Content="恢复权威精选源" DockPanel.Dock="Right" FontSize="10" Padding="8,3" Background="#EEF3EE" Foreground="#365D4C"/>
+       <TextBlock Text="订阅源与质量过滤" FontSize="12" FontWeight="SemiBold" Foreground="#2F5B43" VerticalAlignment="Center"/>
+      </DockPanel>
       <StackPanel x:Name="SourceRows" Margin="0,0,0,8"/>
       <DockPanel Margin="0,2,0,8">
        <Button x:Name="AddSrcBtn" Content="＋ 添加源" DockPanel.Dock="Right" FontSize="10" Padding="8,4" Margin="6,0,0,0" Background="#E4EFE7" Foreground="#2F5B43"/>
@@ -895,22 +1103,23 @@ function Show-DigestSettings {
        </Grid>
       </DockPanel>
       <TextBlock Text="关注关键词（逗号分隔，用于筛选新闻与社区帖子）" FontSize="10.5" Foreground="#6F8275" Margin="0,2,0,4"/>
-      <TextBox x:Name="DlgKeywords" MinHeight="48" MaxHeight="90" TextWrapping="Wrap" AcceptsReturn="False" Padding="8,6" FontSize="11.5"/>
-      <TextBlock Text="提示：LINUX DO 等带 Cloudflare 验证的站点若直连受限，可填入个人 RSS 转发地址，或使用下方外部导入。" FontSize="10" Foreground="#86868B" TextWrapping="Wrap" Margin="0,6,0,0"/>
+      <TextBox x:Name="DlgKeywords" MinHeight="44" MaxHeight="84" TextWrapping="Wrap" AcceptsReturn="False" Padding="8,6" FontSize="11.5" Margin="0,0,0,8"/>
+      <TextBlock Text="屏蔽词（命中即过滤，剔除家庭八卦、促销广告与低质水文）" FontSize="10.5" Foreground="#6F8275" Margin="0,0,0,4"/>
+      <TextBox x:Name="DlgExclude" MinHeight="44" MaxHeight="84" TextWrapping="Wrap" AcceptsReturn="False" Padding="8,6" FontSize="11.5"/>
+      <TextBlock Text="提示：LINUX DO 等带 Cloudflare 验证的站点若直连受限，可填入个人 RSS 转发地址，或使用下方 AI 定时投喂。" FontSize="10" Foreground="#86868B" TextWrapping="Wrap" Margin="0,6,0,0"/>
      </StackPanel>
     </Border>
 
     <Border Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="12" Padding="12">
-     <DockPanel>
-      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-       <Button x:Name="ImportClipBtn" Content="从剪贴板导入" FontSize="10.5" Padding="9,5" Margin="0,0,6,0" Background="#4E8B6C" Foreground="White" ToolTip="支持导入标准日报 JSON 或 Markdown 链接列表"/>
-       <Button x:Name="OpenDigestDirBtn" Content="打开日报目录 ↗" FontSize="10.5" Padding="9,5"/>
-      </StackPanel>
-      <StackPanel VerticalAlignment="Center">
-       <TextBlock Text="外部投喂 / JSON 导入" FontSize="12" FontWeight="SemiBold" Foreground="#2F5B43"/>
-       <TextBlock Text="外部定时任务写入 每日日报/YYYY-MM-DD.json 即可自动显示" FontSize="10" Foreground="#86868B" Margin="0,3,0,0"/>
-      </StackPanel>
-     </DockPanel>
+     <StackPanel>
+      <TextBlock Text="外部 AI 定时投喂 / JSON 导入（支持 Kettu / Claude / 任意定时 Agent）" FontSize="12" FontWeight="SemiBold" Foreground="#2F5B43"/>
+      <TextBlock Text="外部 AI 每日将筛选好的中文 JSON 写入「每日日报/YYYY-MM-DD.json」，便签会自动检测并显示。" FontSize="10" Foreground="#86868B" TextWrapping="Wrap" Margin="0,3,0,8"/>
+      <WrapPanel>
+       <Button x:Name="CopyPromptBtn" Content="复制 AI 日报提示词" FontSize="10.5" Padding="9,5" Margin="0,0,6,4" Background="#4E8B6C" Foreground="White" ToolTip="已自动填入你当前电脑的日报输出路径，可直接粘贴到任意 AI 定时任务"/>
+       <Button x:Name="ImportClipBtn" Content="从剪贴板导入" FontSize="10.5" Padding="9,5" Margin="0,0,6,4" Background="#E4EFE7" Foreground="#2F5B43" ToolTip="支持导入标准日报 JSON 或 Markdown 链接列表"/>
+       <Button x:Name="OpenDigestDirBtn" Content="打开日报目录 ↗" FontSize="10.5" Padding="9,5" Margin="0,0,0,4"/>
+      </WrapPanel>
+     </StackPanel>
     </Border>
    </StackPanel>
   </ScrollViewer>
@@ -929,19 +1138,21 @@ function Show-DigestSettings {
     $dialog.Resources.MergedDictionaries.Add($script:window.Resources)
     Fit-DialogToWorkArea $dialog
 
-    $chkEnabled = $dialog.FindName('DlgEnabled'); $chkAuto = $dialog.FindName('DlgAutoFetch'); $cmbMax = $dialog.FindName('DlgMaxItems')
+    $chkEnabled = $dialog.FindName('DlgEnabled'); $chkAuto = $dialog.FindName('DlgAutoFetch'); $chkForceZh = $dialog.FindName('DlgForceZh'); $cmbMax = $dialog.FindName('DlgMaxItems')
     $txtBase = $dialog.FindName('DlgApiBase'); $txtModel = $dialog.FindName('DlgApiModel'); $pwdKey = $dialog.FindName('DlgApiKey')
-    $txtKeywords = $dialog.FindName('DlgKeywords'); $srcRows = $dialog.FindName('SourceRows'); $dlgStatus = $dialog.FindName('DlgStatus')
+    $txtKeywords = $dialog.FindName('DlgKeywords'); $txtExclude = $dialog.FindName('DlgExclude'); $srcRows = $dialog.FindName('SourceRows'); $dlgStatus = $dialog.FindName('DlgStatus')
     $newSrcName = $dialog.FindName('NewSrcName'); $newSrcUrl = $dialog.FindName('NewSrcUrl'); $newSrcCat = $dialog.FindName('NewSrcCat')
     $newSrcCat.ItemsSource = @('AI 要闻','LINUX DO','科研'); $newSrcCat.SelectedIndex = 1
     $cmbMax.ItemsSource = @(6, 8, 10, 12, 15); $cmbMax.SelectedItem = [int]$cfg.maxItems
     if ($null -eq $cmbMax.SelectedItem) { $cmbMax.SelectedItem = 10 }
     $chkEnabled.IsChecked = [bool]$cfg.enabled
     $chkAuto.IsChecked = [bool]$cfg.autoFetchDaily
+    $chkForceZh.IsChecked = [bool]$cfg.forceChinese
     $txtBase.Text = [string]$cfg.apiBaseUrl
     $txtModel.Text = [string]$cfg.apiModel
     $pwdKey.Password = [string]$cfg.apiKey
     $txtKeywords.Text = [string]$cfg.keywords
+    $txtExclude.Text = [string]$cfg.excludeKeywords
 
     $workingSources = New-Object Collections.ArrayList
     foreach ($s in @($cfg.sources)) {
@@ -1003,7 +1214,25 @@ function Show-DigestSettings {
         & $drawSources
     }.GetNewClosure())
 
+    $dialog.FindName('ResetSrcBtn').Add_Click({
+        $workingSources.Clear()
+        foreach ($ds in @(Get-DefaultDigestSources)) { [void]$workingSources.Add($ds) }
+        $txtExclude.Text = Get-DefaultDigestExcludeKeywords
+        $dlgStatus.Text = '已恢复国内外权威精选源与默认屏蔽词（点击保存生效）'
+        & $drawSources
+    }.GetNewClosure())
+
     $curDay = $script:day; $rootRef = $script:root
+    $dialog.FindName('CopyPromptBtn').Add_Click({
+        try {
+            $promptText = Get-ExternalDigestPrompt (Join-Path $rootRef '每日日报')
+            [Windows.Clipboard]::SetText($promptText)
+            $dlgStatus.Text = '✓ 已复制 AI 日报提示词（已自动填入本机日报输出路径）'
+        } catch {
+            $dlgStatus.Text = '复制失败：' + $_.Exception.Message
+        }
+    }.GetNewClosure())
+
     $dialog.FindName('ImportClipBtn').Add_Click({
         try {
             $clip = [Windows.Clipboard]::GetText()
@@ -1024,13 +1253,16 @@ function Show-DigestSettings {
     $cfgRef = $cfg
     $dialog.FindName('CancelBtn').Add_Click({ $dialog.Close() }.GetNewClosure())
     $dialog.FindName('SaveBtn').Add_Click({
+        $cfgRef.schemaVersion = 2
         $cfgRef.enabled = [bool]$chkEnabled.IsChecked
         $cfgRef.autoFetchDaily = [bool]$chkAuto.IsChecked
+        $cfgRef.forceChinese = [bool]$chkForceZh.IsChecked
         $cfgRef.maxItems = [int]$cmbMax.SelectedItem
         $cfgRef.apiBaseUrl = $txtBase.Text.Trim()
         $cfgRef.apiModel = $txtModel.Text.Trim()
         $cfgRef.apiKey = $pwdKey.Password.Trim()
         $cfgRef.keywords = $txtKeywords.Text.Trim()
+        $cfgRef.excludeKeywords = $txtExclude.Text.Trim()
         $cfgRef.sources = @($workingSources | Where-Object { $_.url })
         Save-PlannerSettings
         Apply-DigestTabVisibility

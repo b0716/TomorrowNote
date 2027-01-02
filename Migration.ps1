@@ -10,7 +10,7 @@
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $script:migrationAppRoot = $PSScriptRoot
 
-function Get-MigrationDataNames { @('计划数据.json','计划数据.json.bak','设置.json','总结图片','记录归档','每周回顾','每日备份') }
+function Get-MigrationDataNames { @('计划数据.json','计划数据.json.bak','设置.json','总结图片','记录归档','每周回顾','每日备份','每日日报') }
 
 function Copy-MigrationItem([string]$SourceRoot, [string]$DestinationRoot, [string]$Name) {
     $source = Join-Path $SourceRoot $Name
@@ -37,7 +37,7 @@ function Export-PlannerBackup([string]$Destination) {
     $packageRoot = Join-Path $temp '明日便签'
     try {
         [IO.Directory]::CreateDirectory($packageRoot) | Out-Null
-        foreach ($name in @('Planner.ps1','Enhancements.ps1','Features.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1','界面.xaml','启动便签.vbs','启动便签.bat','使用说明.md','明日便签.ico')) {
+        foreach ($name in @('Planner.ps1','Enhancements.ps1','Features.ps1','DailyDigest.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1','界面.xaml','启动便签.vbs','启动便签.bat','使用说明.md','明日便签.ico')) {
             Copy-MigrationItem $script:migrationAppRoot $packageRoot $name
         }
         Copy-Item -LiteralPath $script:dataFile -Destination (Join-Path $packageRoot '计划数据.json') -Force

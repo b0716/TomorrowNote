@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [switch]$SkipTests
 )
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $distDir = Join-Path $repoRoot 'dist'
 [IO.Directory]::CreateDirectory($distDir) | Out-Null
 
 # 1. Verify UTF-8 BOM on all PS1 and XAML files for Windows PowerShell 5.1 compatibility
-$bomFiles = @('界面.xaml','Planner.ps1','Enhancements.ps1','Features.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1')
+$bomFiles = @('界面.xaml','Planner.ps1','Enhancements.ps1','Features.ps1','DailyDigest.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1')
 foreach ($f in $bomFiles) {
     $path = Join-Path $repoRoot $f
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing required file: $f" }
@@ -34,6 +34,7 @@ $releaseFiles = @(
     'Planner.ps1',
     'Enhancements.ps1',
     'Features.ps1',
+    'DailyDigest.ps1',
     'FeatureTests.ps1',
     'Migration.ps1',
     'Ocr.ps1',
@@ -64,7 +65,7 @@ try {
         '2. 双击「启动便签.vbs」运行（若系统禁用 VBScript，可双击「启动便签.bat」）。',
         '3. 如遇 Windows 安全拦截提示，请先右键压缩包 → 属性 → 勾选「解除锁定」后再解压。',
         '',
-        '所有计划、总结和图片均纯本地保存，不会联网上传。'
+        '所有计划、总结和图片均纯本地保存；日报仅在你手动刷新或主动开启时按需联网。'
     ) -join "`r`n"
     [IO.File]::WriteAllText((Join-Path $staging '快速开始.txt'), $quickGuide, (New-Object Text.UTF8Encoding($true)))
 

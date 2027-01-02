@@ -100,6 +100,7 @@ function Get-DefaultSettings {
         windowTop = $null
         windowTopmost = $false
         windowLocked = $false
+        digest = if (Get-Command Get-DefaultDigestSettings -ErrorAction SilentlyContinue) { Get-DefaultDigestSettings } else { $null }
     }
 }
 function Load-PlannerSettings {
@@ -125,6 +126,34 @@ function Load-PlannerSettings {
             }
         }
         if (-not $labels.Count) { $labels = @(Get-DefaultLabels) }
+        $digestObj = $null
+        if ($raw.digest) {
+            $dRaw = $raw.digest
+            $dSources = @()
+            if ($dRaw.sources) {
+                foreach ($s in @($dRaw.sources)) {
+                    if ($null -eq $s -or -not $s.url) { continue }
+                    $dSources += @{
+                        name = [string]$s.name; url = [string]$s.url
+                        category = if ($s.category) { [string]$s.category } else { 'AI 要闻' }
+                        type = if ($s.type) { [string]$s.type } else { 'rss' }
+                        enabled = [bool]$s.enabled; requireKeyword = [bool]$s.requireKeyword
+                    }
+                }
+            }
+            $digestObj = @{
+                enabled        = if ($null -ne $dRaw.enabled) { [bool]$dRaw.enabled } else { $true }
+                autoFetchDaily = [bool]$dRaw.autoFetchDaily
+                maxItems       = if ($dRaw.maxItems -and [int]$dRaw.maxItems -ge 4) { [int]$dRaw.maxItems } else { 10 }
+                keywords       = if ($null -ne $dRaw.keywords) { [string]$dRaw.keywords } else { '' }
+                apiBaseUrl     = [string]$dRaw.apiBaseUrl
+                apiModel       = [string]$dRaw.apiModel
+                apiKey         = [string]$dRaw.apiKey
+                sources        = @($dSources)
+            }
+        } elseif (Get-Command Get-DefaultDigestSettings -ErrorAction SilentlyContinue) {
+            $digestObj = Get-DefaultDigestSettings
+        }
         $script:settings = @{
             labels = @($labels)
             weekHideEmptyCategories = [bool]$raw.weekHideEmptyCategories
@@ -138,6 +167,7 @@ function Load-PlannerSettings {
             windowTop = $raw.windowTop
             windowTopmost = [bool]$raw.windowTopmost
             windowLocked = [bool]$raw.windowLocked
+            digest = $digestObj
         }
     } catch {
         $script:settings = $defaults
@@ -900,6 +930,8 @@ function Initialize-TrayAndMiniIcon {
     $script:trayLockItem = $miLock
     $miWeek = New-Object Windows.Forms.ToolStripMenuItem('打开每周回顾')
     $miWeek.Add_Click({ Restore-FromMiniIcon; Show-Week })
+    $miDigest = New-Object Windows.Forms.ToolStripMenuItem('日报设置与导入')
+    $miDigest.Add_Click({ Restore-FromMiniIcon; Show-DigestSettings })
     $miExit = New-Object Windows.Forms.ToolStripMenuItem('退出明日便签')
     $miExit.Add_Click({ Restore-FromMiniIcon; $script:window.Close() })
     [void]$menu.Items.Add($miToggle)
@@ -907,6 +939,7 @@ function Initialize-TrayAndMiniIcon {
     [void]$menu.Items.Add($miTop)
     [void]$menu.Items.Add($miLock)
     [void]$menu.Items.Add($miWeek)
+    [void]$menu.Items.Add($miDigest)
     [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
     [void]$menu.Items.Add($miExit)
     $icon.ContextMenuStrip = $menu
@@ -951,6 +984,8 @@ public static class TomorrowNoteHotkey {
 }
 function Dispose-TrayAndMiniIcon {
     Stop-WakeListener
+    if ($script:digestPollTimer) { try { $script:digestPollTimer.Stop() } catch { }; $script:digestPollTimer = $null }
+    if ($script:digestAsync -and $script:digestAsync.ps) { try { $script:digestAsync.ps.Dispose() } catch { }; $script:digestAsync = $null }
     if ($script:boundsTimer) { try { $script:boundsTimer.Stop() } catch { }; $script:boundsTimer = $null }
     if ($script:hotkeyRegistered -and $script:window) {
         try {

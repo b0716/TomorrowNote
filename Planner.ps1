@@ -122,7 +122,7 @@ if (Test-Path $script:dataFile) {
 [xml]$xaml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '界面.xaml'))
 $reader = New-Object Xml.XmlNodeReader $xaml
 $script:window = [Windows.Markup.XamlReader]::Load($reader)
-foreach ($name in @('Pin','LockPos','PrevDay','NextDayBtn','OpenSearch','GoToday','Date','DateLabel','Tabs','ProgressText','Progress','ShowTodayComposer','TodayComposerPanel','HideTodayComposer','TodayOptions','AddToday','TodayInput','TodayFilterBar','TodayList','Summary','TomorrowLabel','ShowTomorrowComposer','TomorrowComposerPanel','HideTomorrowComposer','TomorrowOptions','AddTomorrow','TomorrowInput','TomorrowFilterBar','TomorrowList','Status','DragArea','Close','Minimize','OpenArchive','Recycle','InsertImage','ImportSchedule','PasteSchedule','TodayPriority','TodayStart','TodayStartTime','TodayEnd','TodayEndTime','TodayRepeatWeekly','TodayRepeatMon','TodayRepeatTue','TodayRepeatWed','TodayRepeatThu','TodayRepeatFri','TodayRepeatSat','TodayRepeatSun','TomorrowPriority','TomorrowStart','TomorrowStartTime','TomorrowEnd','TomorrowEndTime','TomorrowRepeatWeekly','TomorrowRepeatMon','TomorrowRepeatTue','TomorrowRepeatWed','TomorrowRepeatThu','TomorrowRepeatFri','TomorrowRepeatSat','TomorrowRepeatSun','Weekly','Reminder','ExportBackup','ImportBackup','SummaryBold','SummaryItalic','SummaryUnderline','SummaryFontSize','SummaryColor','SummaryLeft','SummaryCenter','SummaryRight')) {
+foreach ($name in @('Pin','LockPos','PrevDay','NextDayBtn','OpenSearch','GoToday','Date','DateLabel','Tabs','ProgressText','Progress','ShowTodayComposer','TodayComposerPanel','HideTodayComposer','TodayOptions','AddToday','TodayInput','TodayFilterBar','TodayList','Summary','TomorrowLabel','ShowTomorrowComposer','TomorrowComposerPanel','HideTomorrowComposer','TomorrowOptions','AddTomorrow','TomorrowInput','TomorrowFilterBar','TomorrowList','DigestTab','DigestSubtitle','RefreshDigest','DigestSettings','DigestFilterBar','DigestList','Status','DragArea','Close','Minimize','OpenArchive','Recycle','InsertImage','ImportSchedule','PasteSchedule','TodayPriority','TodayStart','TodayStartTime','TodayEnd','TodayEndTime','TodayRepeatWeekly','TodayRepeatMon','TodayRepeatTue','TodayRepeatWed','TodayRepeatThu','TodayRepeatFri','TodayRepeatSat','TodayRepeatSun','TomorrowPriority','TomorrowStart','TomorrowStartTime','TomorrowEnd','TomorrowEndTime','TomorrowRepeatWeekly','TomorrowRepeatMon','TomorrowRepeatTue','TomorrowRepeatWed','TomorrowRepeatThu','TomorrowRepeatFri','TomorrowRepeatSat','TomorrowRepeatSun','Weekly','Reminder','ExportBackup','ImportBackup','SummaryBold','SummaryItalic','SummaryUnderline','SummaryFontSize','SummaryColor','SummaryLeft','SummaryCenter','SummaryRight')) {
     Set-Variable -Scope Script -Name $name -Value $window.FindName($name)
 }
 function Initialize-DatePickerVisual($picker) {
@@ -364,16 +364,19 @@ function Refresh-View {
     $script:TomorrowLabel.Text = (Next-Day) + ' 的计划，会在那一天自动显示。'
     Draw-Tasks $script:TodayList $script:day
     Draw-Tasks $script:TomorrowList (Next-Day)
+    if (Get-Command Draw-DailyDigest -ErrorAction SilentlyContinue) { Draw-DailyDigest $script:day }
     Update-Progress
     $script:loading = $false
 }
 . (Join-Path $PSScriptRoot 'Enhancements.ps1')
 . (Join-Path $PSScriptRoot 'Features.ps1')
+. (Join-Path $PSScriptRoot 'DailyDigest.ps1')
 . (Join-Path $PSScriptRoot 'Migration.ps1')
 . (Join-Path $PSScriptRoot 'Ocr.ps1')
 Load-PlannerSettings | Out-Null
 Initialize-SaveDebounce
 Apply-WindowLayout
+Apply-DigestTabVisibility
 foreach ($name in 'Date','TodayStart','TodayEnd','TomorrowStart','TomorrowEnd') { Initialize-DatePickerVisual $script:window.FindName($name) }
 foreach ($name in 'TodayPriority','TomorrowPriority','TodayStartTime','TodayEndTime','TomorrowStartTime','TomorrowEndTime') {
     $combo = $script:window.FindName($name)
@@ -508,6 +511,8 @@ $script:InsertImage.Add_Click({
 })
 $script:ImportSchedule.Add_Click({ Start-ScheduleImport })
 $script:PasteSchedule.Add_Click({ Start-ScheduleImport -FromClipboard })
+$script:RefreshDigest.Add_Click({ Start-DailyDigestRefresh })
+$script:DigestSettings.Add_Click({ Show-DigestSettings })
 $script:AddToday.Add_Click({ Add-Task $script:TodayInput $script:day })
 $script:AddTomorrow.Add_Click({ Add-Task $script:TomorrowInput (Next-Day) })
 $script:TodayInput.Add_KeyDown({ if ($_.Key -eq 'Return') { Add-Task $script:TodayInput $script:day; $_.Handled = $true } })
@@ -541,6 +546,7 @@ $timer.Add_Tick({
         $wasToday = $script:day -eq $script:today
         $script:today = $now
         if ($wasToday) { $script:Date.SelectedDate = (Get-Date).Date }
+        Invoke-AutoDigestIfNeeded
     }
 })
 $script:Date.SelectedDate = (Get-Date).Date
@@ -551,7 +557,7 @@ $script:window.Add_Closing({
     if ($script:saveError) { $_.Cancel = $true; [Windows.MessageBox]::Show('保存失败，请检查文件夹是否可写后重试。', '明日便签') | Out-Null }
 })
 if ($SelfTest) {
-    foreach ($bomFile in @('界面.xaml','Planner.ps1','Enhancements.ps1','Features.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1')) {
+    foreach ($bomFile in @('界面.xaml','Planner.ps1','Enhancements.ps1','Features.ps1','DailyDigest.ps1','FeatureTests.ps1','Migration.ps1','Ocr.ps1')) {
         $bp = Join-Path $PSScriptRoot $bomFile
         $hdr = [IO.File]::ReadAllBytes($bp)
         if ($hdr.Length -lt 3 -or $hdr[0] -ne 239 -or $hdr[1] -ne 187 -or $hdr[2] -ne 191) { throw ('UTF-8 BOM missing on ' + $bomFile) }
@@ -683,6 +689,7 @@ if ($SelfTest) {
 }
 $script:window.Add_ContentRendered({
     Run-PlannerSchedule (Get-Date)
+    Invoke-AutoDigestIfNeeded
     if ($script:usedAppDataFallback -and $script:status) { $script:status.Text = '程序目录只读，数据已自动保存至 LocalAppData\TomorrowNote' }
 })
 Initialize-TrayAndMiniIcon

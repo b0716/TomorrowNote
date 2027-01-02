@@ -167,10 +167,29 @@ $script:PrevDay.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls
 if ($script:Date.SelectedDate -ne $beforeDay.AddDays(-1)) { throw 'PrevDay button failed' }
 $script:NextDayBtn.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
 if ($script:Date.SelectedDate -ne $beforeDay) { throw 'NextDayBtn button failed' }
+# 5) Daily Digest offline tests (RSS/Atom/HF JSON parsing, external import, star, convert to task, visibility toggle)
+$sampleRss = '<?xml version="1.0" encoding="utf-8"?><rss><channel><item><title>新一代开源推理模型发布</title><link>https://example.com/model-1</link><description>&lt;p&gt;支持超长上下文与工具调用&lt;/p&gt;</description><pubDate>Sat, 02 Jan 2027 08:00:00 GMT</pubDate></item></channel></rss>'
+$rssParsed = @(Parse-RssFeedItems $sampleRss '测试源' 'AI 要闻' 5)
+if ($rssParsed.Count -ne 1 -or $rssParsed[0].title -ne '新一代开源推理模型发布' -or $rssParsed[0].summary -notmatch '超长上下文') { throw 'RSS feed parser failed' }
+$sampleHf = '[{"paper":{"id":"2701.00001","title":"Fast Agent Planning","ai_summary":"Efficient tree search for reasoning agents.","upvotes":42}}]'
+$hfParsed = @(Parse-HfDailyPapersItems $sampleHf 'HF Daily Papers' 5)
+if ($hfParsed.Count -ne 1 -or $hfParsed[0].category -ne '科研' -or $hfParsed[0].url -ne 'https://huggingface.co/papers/2701.00001') { throw 'HF daily papers parser failed' }
+$extJson = '{"overview":["AI 开源模型持续迭代。","科研工作流工具更新。"],"items":[{"title":"LINUX DO 科研写作与 Agent 实战经验","summary":"汇总了文献阅读与自动化整理方案","url":"https://linux.do/t/topic/12345","source":"LINUX DO","category":"LINUX DO"}]}'
+$impRes = Import-DigestFromText $extJson '2026-09-07'
+if ($impRes.Added -ne 1) { throw 'Digest JSON import failed' }
+$loadedDig = Load-DailyDigest '2026-09-07'
+if (-not $loadedDig -or $loadedDig.overview.Count -ne 2 -or $loadedDig.items.Count -ne 1) { throw 'Digest persistence roundtrip failed' }
+Toggle-DigestStar '2026-09-07' $loadedDig.items[0].id
+if (-not (Load-DailyDigest '2026-09-07').items[0].starred) { throw 'Digest star toggle failed' }
+$convertedTask = Convert-DigestItemToTask $loadedDig.items[0] '2026-09-07'
+if (-not $convertedTask -or $convertedTask.notes -notmatch 'https://linux.do/t/topic/12345') { throw 'Digest convert to task failed' }
+Draw-DailyDigest '2026-09-07'
+if ($script:DigestList.Children.Count -lt 2) { throw 'Digest UI render failed' }
+$script:digestFilter = 'all'
 $script:expandedTaskIds.Clear()
 $script:subtaskComposerIds.Clear()
 $script:notesComposerIds.Clear()
 $script:filterState.Today.label = ''; $script:filterState.Today.pendingOnly = $false
 $script:filterState.Tomorrow.label = ''; $script:filterState.Tomorrow.pendingOnly = $false
 $script:store = $savedStore; $script:day = $savedDay; Refresh-View
-Write-Output 'PASS: date intervals, weekly recurrence/per-occurrence completion, ended recurring review fix, compact review, docx export, incremental archive & debounce, custom labels & filters, subtasks/notes, global search, postpone, DPI clamp & lock, date arrows.'
+Write-Output 'PASS: date intervals, weekly recurrence/per-occurrence completion, ended recurring review fix, compact review, docx export, incremental archive & debounce, custom labels & filters, subtasks/notes, global search, postpone, DPI clamp & lock, date arrows, daily digest.'

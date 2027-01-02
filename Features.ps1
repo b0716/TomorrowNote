@@ -395,12 +395,12 @@ function Draw-Tasks($panel, [string]$key) {
         if ($occurrenceDone) { $edit.Opacity = 0.48; $edit.TextDecorations = [Windows.TextDecorations]::Strikethrough }
         if ($task.forwardedTo) { $check.IsEnabled = $false; $edit.Opacity = 0.5 }
         $row.Children.Add($edit) | Out-Null
-        $meta = New-Object Windows.Controls.WrapPanel; $meta.Margin = '43,2,12,10'
-        $priority = New-Object Windows.Controls.ComboBox; $priority.ItemsSource = @('高','普通','低'); $priority.SelectedItem = $task.priority; $priority.Width = 66; $priority.Height = 28; $priority.VerticalContentAlignment = 'Center'; $priority.FontSize = 11; $priority.ToolTip = '重要程度'; $priority.Margin = '0,0,8,4'
+        $meta = New-Object Windows.Controls.WrapPanel; $meta.Margin = '38,2,10,10'
+        $priority = New-Object Windows.Controls.ComboBox; $priority.ItemsSource = @('高','普通','低'); $priority.SelectedItem = $task.priority; $priority.Width = 58; $priority.Height = 28; $priority.VerticalContentAlignment = 'Center'; $priority.FontSize = 11; $priority.ToolTip = '重要程度'; $priority.Margin = '0,0,5,4'
         $priority.Foreground = $brushConv.ConvertFromString($(if ($task.priority -eq '高') { '#B25545' } elseif ($task.priority -eq '低') { '#7D897B' } else { '#426B4E' }))
         if ($task.priority -eq '高') { $priority.Background = $brushConv.ConvertFromString('#FFF0E9'); $priority.BorderBrush = $brushConv.ConvertFromString('#E5B09C') }
         [Windows.Controls.DockPanel]::SetDock($priority, 'Left'); $meta.Children.Add($priority) | Out-Null
-        $schedule = New-Object Windows.Controls.Button; $schedule.FontSize = 10; $schedule.Padding = '4,3'; $schedule.Margin = '0,0,0,4'; $schedule.HorizontalAlignment = 'Left'; $schedule.Background = [Windows.Media.Brushes]::Transparent; $schedule.ToolTip = '点击修改日期和时间'
+        $schedule = New-Object Windows.Controls.Button; $schedule.FontSize = 10; $schedule.Padding = '2,3'; $schedule.Margin = '0,0,0,4'; $schedule.HorizontalAlignment = 'Left'; $schedule.Background = [Windows.Media.Brushes]::Transparent; $schedule.ToolTip = '点击修改日期和时间'
         $a = Parse-IsoDate $task.startDate; $b = Parse-IsoDate $task.endDate
         if ($task.repeatWeekly) {
             $schedule.Content = '↻ 每周' + (Get-RepeatLabel $task.repeatDays)
@@ -418,8 +418,8 @@ function Draw-Tasks($panel, [string]$key) {
         }
         $meta.Children.Add($schedule) | Out-Null
         $labelPicker = New-Object Windows.Controls.ComboBox
-        $labelPicker.Width = 102; $labelPicker.Height = 28; $labelPicker.FontSize = 10
-        $labelPicker.Margin = '6,0,0,4'; $labelPicker.VerticalAlignment = 'Center'
+        $labelPicker.Width = 92; $labelPicker.Height = 28; $labelPicker.FontSize = 10
+        $labelPicker.Margin = '5,0,0,4'; $labelPicker.VerticalAlignment = 'Center'
         $labelPicker.ToolTip = '计划标签 · 点击更改或清除'; $labelPicker.Tag = 'TaskLabel'
         Initialize-LabelPicker $labelPicker ([string]$task.label)
         $labelPicker.Add_SelectionChanged({
@@ -430,28 +430,20 @@ function Draw-Tasks($panel, [string]$key) {
         }.GetNewClosure())
         $meta.Children.Add($labelPicker) | Out-Null
 
-        if (-not $task.repeatWeekly -and -not $occurrenceDone -and -not $task.forwardedTo -and $left -le 0) {
-            $postponeBtn = New-Object Windows.Controls.Button
-            $postponeBtn.Content = '顺延明天'; $postponeBtn.FontSize = 10; $postponeBtn.Padding = '7,3'; $postponeBtn.Margin = '6,0,0,4'; $postponeBtn.VerticalAlignment = 'Center'
-            $postponeBtn.ToolTip = '一键将截止日期顺延至明天'
-            if ($left -lt 0) {
-                $postponeBtn.Background = $brushConv.ConvertFromString('#FFF1E2'); $postponeBtn.Foreground = $brushConv.ConvertFromString('#A86022')
-            } else {
-                $postponeBtn.Background = $brushConv.ConvertFromString('#E8F2EC'); $postponeBtn.Foreground = $brushConv.ConvertFromString('#2F6B4F')
-            }
-            $postponeBtn.Add_Click({ Postpone-TaskToTomorrow $task }.GetNewClosure())
-            $meta.Children.Add($postponeBtn) | Out-Null
-        }
-
         $subList = @($task.subtasks)
         $subCount = $subList.Count
         $subDone = @($subList | Where-Object { $_.done }).Count
         $hasNotes = [bool]($task.notes -and ([string]$task.notes).Trim())
         $isExpanded = $script:expandedTaskIds.Contains([string]$task.id)
         $arrow = if ($isExpanded) { '▾' } else { '▸' }
-        $detailText = if ($subCount -gt 0 -and $hasNotes) { "$arrow $subDone/$subCount · 备注" } elseif ($subCount -gt 0) { "$arrow $subDone/$subCount" } elseif ($hasNotes) { "$arrow 备注" } else { "$arrow 拆解" }
+        $detailLabelText = if ($subCount -gt 0 -and $hasNotes) { "$subDone/$subCount · 备注" } elseif ($subCount -gt 0) { "$subDone/$subCount" } elseif ($hasNotes) { '备注' } else { '拆解' }
+        $detailContent = New-Object Windows.Controls.StackPanel; $detailContent.Orientation = 'Horizontal'
+        $arrowTb = New-Object Windows.Controls.TextBlock; $arrowTb.Text = $arrow; $arrowTb.Width = 10; $arrowTb.TextAlignment = 'Center'; $arrowTb.VerticalAlignment = 'Center'
+        $labelTb = New-Object Windows.Controls.TextBlock; $labelTb.Text = $detailLabelText; $labelTb.Margin = '2,0,0,0'; $labelTb.VerticalAlignment = 'Center'
+        $detailContent.Children.Add($arrowTb) | Out-Null; $detailContent.Children.Add($labelTb) | Out-Null
         $detailBtn = New-Object Windows.Controls.Button
-        $detailBtn.Content = $detailText; $detailBtn.FontSize = 10; $detailBtn.Padding = '7,3'; $detailBtn.Margin = '6,0,0,4'; $detailBtn.VerticalAlignment = 'Center'
+        $detailBtn.Content = $detailContent; $detailBtn.FontSize = 10; $detailBtn.Padding = '6,3'; $detailBtn.Margin = '5,0,0,4'; $detailBtn.VerticalAlignment = 'Center'
+        $detailBtn.Tag = 'DetailToggle'
         $detailBtn.ToolTip = '展开或收起子步骤与备注'
         if ($subCount -gt 0 -or $hasNotes -or $isExpanded) {
             $detailBtn.Background = $brushConv.ConvertFromString('#EDF3EE'); $detailBtn.Foreground = $brushConv.ConvertFromString('#38614B')
@@ -472,6 +464,19 @@ function Draw-Tasks($panel, [string]$key) {
             Refresh-TaskLists
         }.GetNewClosure())
         $meta.Children.Add($detailBtn) | Out-Null
+
+        if (-not $task.repeatWeekly -and -not $occurrenceDone -and -not $task.forwardedTo -and $left -le 0) {
+            $postponeBtn = New-Object Windows.Controls.Button
+            $postponeBtn.Content = '顺延明天'; $postponeBtn.FontSize = 10; $postponeBtn.Padding = '7,3'; $postponeBtn.Margin = '5,0,0,4'; $postponeBtn.VerticalAlignment = 'Center'
+            $postponeBtn.ToolTip = '一键将截止日期顺延至明天'
+            if ($left -lt 0) {
+                $postponeBtn.Background = $brushConv.ConvertFromString('#FFF1E2'); $postponeBtn.Foreground = $brushConv.ConvertFromString('#A86022')
+            } else {
+                $postponeBtn.Background = $brushConv.ConvertFromString('#E8F2EC'); $postponeBtn.Foreground = $brushConv.ConvertFromString('#2F6B4F')
+            }
+            $postponeBtn.Add_Click({ Postpone-TaskToTomorrow $task }.GetNewClosure())
+            $meta.Children.Add($postponeBtn) | Out-Null
+        }
 
         $body = New-Object Windows.Controls.StackPanel; $body.Children.Add($row) | Out-Null; $body.Children.Add($meta) | Out-Null
 

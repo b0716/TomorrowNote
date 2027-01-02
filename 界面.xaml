@@ -25,7 +25,7 @@
   <Style TargetType="TabItem"><Setter Property="Foreground" Value="#819086"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem"><Border x:Name="Tab" CornerRadius="10" Background="Transparent" Padding="21,10" Margin="2"><ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="#294F3D"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#294F3D"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="TabControl"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Border CornerRadius="12" Background="#E6EAE7" Padding="3"><TabPanel IsItemsHost="True"/></Border><ContentPresenter Grid.Row="1" ContentSource="SelectedContent" Margin="0,18,0,0"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="Expander"><Setter Property="Foreground" Value="#52705D"/><Setter Property="FontSize" Value="11"/><Setter Property="Margin" Value="0,7,0,0"/></Style>
-  <Style TargetType="ScrollBar"><Setter Property="Width" Value="7"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#C9D5C9" CornerRadius="3" Margin="1"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ScrollBar"><Setter Property="Width" Value="7"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#C9D5C9" CornerRadius="3" Margin="1"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track><ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="PART_Track" Property="Visibility" Value="Hidden"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
  </Window.Resources>
  <Border CornerRadius="22" Background="#E8F0EA" BorderBrush="#D8E2DB" BorderThickness="1" Margin="7">
   <Grid>
@@ -61,7 +61,7 @@
        </StackPanel>
       </Border>
       <WrapPanel x:Name="TodayFilterBar" Grid.Row="2" Margin="0,0,0,6"/>
-      <Border Grid.Row="3" Background="Transparent" CornerRadius="14" Padding="0,3"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="TodayList"/></ScrollViewer></Border>
+      <Border Grid.Row="3" Background="Transparent" CornerRadius="14" Padding="0,3"><ScrollViewer VerticalScrollBarVisibility="Visible"><StackPanel x:Name="TodayList" Margin="0,0,2,0"/></ScrollViewer></Border>
      </Grid>
     </TabItem>
     <TabItem Header="总结">
@@ -90,7 +90,7 @@
        </StackPanel>
       </Border>
       <WrapPanel x:Name="TomorrowFilterBar" Grid.Row="2" Margin="0,0,0,6"/>
-      <Border Grid.Row="3" Background="Transparent" CornerRadius="14" Padding="0,3"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="TomorrowList"/></ScrollViewer></Border>
+      <Border Grid.Row="3" Background="Transparent" CornerRadius="14" Padding="0,3"><ScrollViewer VerticalScrollBarVisibility="Visible"><StackPanel x:Name="TomorrowList" Margin="0,0,2,0"/></ScrollViewer></Border>
      </Grid>
     </TabItem>
    </TabControl>
